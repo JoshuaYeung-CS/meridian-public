@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Stealth-mode toggle (Cmd+Shift+L or the 🔒 button). Must run BEFORE
+       any other script / stylesheet so it can hide the body pre-paint when
+       enabled. Type the saved passphrase on the blank page to reveal. -->
+  <script src="/static/stealth.js?v=1"></script>
+  <script src="/static/applock.js?v=1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e0e10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Social Climber" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css?v=43" />
+  <title>Social Climber</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Social Climber</div>
+    <div class="snapshot-pill" id="snapshot-pill">no data</div>
+    <div class="tz-pill" id="tz-pill" title="Every timestamp in this UI is converted to your browser's local timezone. IG exports use unix epoch internally, so changing your system TZ would just relabel — not shift — the events.">tz: …</div>
+    <button class="cmdk-open" id="cmdk-open" type="button" title="Command bar — jump to a list, open @handle, or combine lists (⌘K)">⌘K</button>
+    <button class="lock-btn" id="stealth-lock-btn" type="button"
+      title="Hide this site (Cmd+Shift+L). Type your passphrase on the blank page to reveal. Shift-click to reset the passphrase.">🔒</button>
+  </header>
+
+  <!-- ⌘K command bar — typed queries compile into the existing list
+       machinery: jump to a list, open an @handle dossier, or combine
+       lists with ∩ (intersect) and − (exclude). -->
+  <div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Command bar" hidden>
+    <div class="cmdk-backdrop" data-cmdk-close></div>
+    <div class="cmdk-panel">
+      <input id="cmdk-input" placeholder="Jump to a list · @handle · one-sided ∩ favorites − deactivated" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <div id="cmdk-results" class="cmdk-results" role="listbox"></div>
+      <div class="cmdk-hint"><span>↑↓ navigate</span><span>↵ run</span><span>esc close</span><span>∩ / &amp; intersect</span><span>− / not exclude</span></div>
+    </div>
+  </div>
+
+  <!-- Calibration banner: pinned to top-right, sticky in viewport.
+       Shows "incorporating snapshot data..." while the SWR reprewarm
+       runs after an import (or any snapshot-version bump) and switches
+       to "✓ snapshot #N calibrated" with a manual close. Persistent —
+       does NOT auto-fade — so navigating tabs / leaving and returning
+       still shows it until the user dismisses. -->
+  <div id="calibration-banner" hidden></div>
+
+  <!-- Tabs are anchors (not buttons) so cmd/ctrl/shift-click and middle-
+       click open a new tab natively. Plain click is intercepted in JS to
+       SPA-route in place — same pattern as the bucket-btn anchors on the
+       home view. -->
+  <nav class="tabs" role="tablist">
+    <a class="tab active" data-view="home" href="#home" role="tab">Today</a>
+    <a class="tab" data-view="lists" href="#lists" role="tab">People</a>
+    <a class="tab" data-view="check" href="#check" role="tab">Check</a>
+    <a class="tab" data-view="history" href="#history" role="tab">History</a>
+    <a class="tab" data-view="activity" href="#activity" role="tab">Activity</a>
+  </nav>
+
+  <main id="main">
+    <!-- Home view -->
+    <section class="view active" data-view="home">
+      <div class="card drop-card" id="drop-card">
+        <h2>Import Instagram export</h2>
+        <p class="muted">Drop the <code>.zip</code> Instagram emailed you, or pick a file. The app finds <code>followers_and_following</code> automatically — no prep step.</p>
+        <input type="file" id="file-input" accept=".zip" hidden />
+        <button class="primary big" id="pick-file">Pick zip file</button>
+        <div class="hint">Or drag-and-drop here.</div>
+        <div id="import-status" class="status"></div>
+        <hr style="margin:16px 0; border:0; border-top:1px solid var(--border);" />
+        <div class="scan-row">
+          <button class="ghost-btn" id="scan-drive-btn" hidden>Scan Drive folder for new exports</button>
+          <button class="ghost-btn" id="scan-drive-force-btn" hidden title="Re-extract every file regardless of fingerprint cache. Slower but catches files the fast scan incorrectly skipped.">Force re-scan all</button>
+          <button class="ghost-btn danger" id="reset-snapshots-btn" hidden title="Wipe all snapshot data and re-import every export from Drive. Tags and notes are preserved.">Reset snapshots &amp; re-import</button>
+        </div>
+        <label class="auto-import-toggle hint" id="auto-import-toggle-row" hidden>
+          <input type="checkbox" id="auto-import-toggle" />
+          <span><b>Auto-import from watch folder</b> — when off, scan polls and the watcher are silent. Use the file picker / drag-drop above to import zips manually. Recommended when Drive Desktop's sync is misbehaving (placeholder ghosts, EDEADLK errors).</span>
+        </label>
+        <div class="watch-folder-row hint" id="watch-folder-row" hidden>
+          <span class="muted small">Watch folder:</span>
+          <input type="text" id="watch-folder-input" placeholder="Path to your downloads folder" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <button class="ghost-btn" id="watch-folder-save">Save</button>
+          <button class="ghost-btn" id="watch-folder-downloads" title="Quick-set to ~/Downloads — recommended for the manual flow (download from drive.google.com → save to Downloads → tracker auto-imports)">Use ~/Downloads</button>
+        </div>
+        <div id="scan-folder-hint" class="hint" hidden></div>
+        <div id="scan-status" class="status"></div>
+        <details class="audit-details" style="margin-top:14px;">
+          <summary class="muted small">View activity log</summary>
+          <div id="audit-log" class="audit-log"></div>
+        </details>
+      </div>
+
+      <div class="card" id="alerts-card" hidden>
+        <h2>Alerts</h2>
+        <div id="home-statline" class="statline" hidden></div>
+        <div id="home-statbar" class="statbar" hidden></div>
+        <!-- Latest public follow-back banner — populated by
+             renderLatestFollowbackBanner(). Empty when no public
+             follow-backs are in the payload. Sits above the diff
+             summary so it's the first thing visible when an Alerts
+             card is open. -->
+        <div id="latest-followback-slot"></div>
+        <div id="alerts-diff-summary" class="alerts-diff-summary muted small" hidden></div>
+        <div class="change-controls" id="change-controls">
+          <select id="change-type" aria-label="Recent change type">
+            <option value="all">All changes</option>
+            <option value="lost">Unfollowed you</option>
+            <option value="removed">Removed you</option>
+            <option value="back">Followed you back</option>
+            <option value="requests">Requests</option>
+            <option value="other">Other updates</option>
+          </select>
+          <span id="change-count" role="status"></span>
+          <a id="full-log" href="#activity">Full history</a>
+        </div>
+        <ul class="alerts" id="alerts-list"></ul>
+      </div>
+
+      <div class="card" id="summary-card" hidden>
+        <h2>Latest snapshot</h2>
+        <div class="summary-grid" id="summary-grid"></div>
+      </div>
+
+      <!-- Live mirror of recent profile opens on the iOS app.
+           Polled every 4 seconds when the home view is visible.
+           Hidden when there are no iOS-originated lookups yet. -->
+      <div class="card" id="iphone-mirror-card" hidden>
+        <div class="card-header">
+          <h2>📱 iPhone activity</h2>
+          <span class="muted small" id="iphone-mirror-status" style="margin-left:auto;"></span>
+          <button type="button" id="iphone-mirror-clear" class="ghost-btn small" title="Clear the mirror ring buffer">Clear</button>
+        </div>
+        <p class="muted small">Profiles you've opened on the iOS app, newest first. Tap to open the full lookup here. Updates every few seconds while this tab is focused.</p>
+        <div id="iphone-mirror-list" class="iphone-mirror-list"></div>
+      </div>
+
+      <div class="card" id="public-followback-card" hidden>
+        <a class="notes-card-head" href="#lists/public_mutuals">
+          <h2>🌐 Public follow-backs <span class="count" id="count-public_followed_back">0</span></h2>
+        </a>
+        <!-- Sort toggle: default "they followed you" newest-first is
+             what the section has always been; the second option sorts
+             by "you followed them" so the user can scan their most
+             recent follows and see which ones reciprocated. -->
+        <div id="public-followback-controls" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
+          <span class="muted small">Sort:</span>
+          <button class="chip-btn chip-active" data-sort="theirs" id="public-followback-sort-theirs">they followed you</button>
+          <button class="chip-btn" data-sort="yours" id="public-followback-sort-yours">you followed them</button>
+          <button class="chip-btn" data-sort="delta" id="public-followback-sort-delta">fastest wait</button>
+        </div>
+        <p class="muted small" id="public-followback-caption">Public accounts that follow you back — sorted by when they followed you, newest first. Each row shows the time between your follow and their follow-back. Tap a name to open in the tracker.</p>
+        <div id="public-followback-users" class="notes-users"></div>
+      </div>
+
+      <div class="card" id="buckets-card">
+        <h2>Tag buckets</h2>
+        <div class="bucket-row">
+          <a class="bucket-btn" href="#lists/favorite" data-flag="favorite">★ Favorites <span class="count" id="count-favorite">0</span></a>
+          <a class="bucket-btn" href="#lists/star" data-flag="star">⭐ Stars <span class="count" id="count-star">0</span></a>
+          <a class="bucket-btn" href="#lists/want_remove" data-flag="want_remove">✦ Want to remove <span class="count" id="count-want_remove">0</span></a>
+          <a class="bucket-btn" href="#lists/watchlist" data-flag="watchlist">↺ Wait-back <span class="count" id="count-watchlist">0</span></a>
+          <a class="bucket-btn" href="#lists/to_follow" data-flag="to_follow">👤 To follow <span class="count" id="count-to_follow">0</span></a>
+          <a class="bucket-btn" href="#lists/deactivated" data-flag="deactivated">⚠ Deactivated <span class="count" id="count-deactivated">0</span></a>
+          <a class="bucket-btn" href="#lists/unavailable" data-flag="unavailable">✕ Unavailable <span class="count" id="count-unavailable">0</span></a>
+          <a class="bucket-btn" href="#lists/random_request" data-flag="random_request">🎲 Random request <span class="count" id="count-random_request">0</span></a>
+          <a class="bucket-btn" href="#lists/now_public" data-flag="now_public">🌐 Now public <span class="count" id="count-now_public">0</span></a>
+        </div>
+      </div>
+
+      <div class="card" id="notes-card" hidden>
+        <a class="notes-card-head" id="notes-card-link" href="#lists/with_notes">
+          <h2>📝 Notes <span class="count" id="count-with_notes">0</span></h2>
+        </a>
+        <p class="muted small">Accounts you've saved a note on. Persists even if you (or they) unfollow.</p>
+        <div id="notes-users" class="notes-users"></div>
+      </div>
+
+      <div class="card" id="incoming-pending-card" hidden>
+        <a class="notes-card-head" href="#lists/incoming_requests">
+          <h2>📥 Currently requesting to follow you <span class="count" id="count-incoming_pending">0</span></h2>
+        </a>
+        <p class="muted small">Accounts whose follow request to you is still pending acceptance — sorted by when they sent it, newest first.</p>
+        <div id="incoming-pending-users" class="notes-users"></div>
+      </div>
+
+      <div class="card" id="private-accepted-card" hidden>
+        <a class="notes-card-head" href="#lists/private_accepted_no_follow_back">
+          <h2>🔒 Private accepted, no follow-back <span class="count" id="count-private_accepted_no_follow_back">0</span></h2>
+        </a>
+        <p class="muted small">Private accounts that accepted your request but didn't follow you back.</p>
+        <div id="private-accepted-users" class="notes-users"></div>
+      </div>
+
+      <div class="card" id="request-rejected-card" hidden>
+        <a class="notes-card-head" href="#lists/request_dropped">
+          <h2>✕ My follow request rejected <span class="count" id="count-request_dropped">0</span></h2>
+        </a>
+        <p class="muted small">Requests you sent that never made it into your following list — they declined, expired, or you cancelled.</p>
+        <div id="request-rejected-users" class="notes-users"></div>
+      </div>
+
+      <div class="card" id="imports-card" hidden>
+        <div class="card-header">
+          <h2>📦 Imports <span class="count-pill" id="imports-count">0</span></h2>
+        </div>
+        <p class="muted small">All imported snapshots, newest first by export timestamp. Delete to remove a snapshot from history.</p>
+        <div class="snapshot-list-scroll">
+          <ul id="snapshot-list" class="snapshot-list"></ul>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Lists view -->
+    <section class="view" data-view="lists">
+      <div class="card">
+        <h2>Lists</h2>
+        <select id="list-kind" class="full-select" hidden></select>
+        <div id="list-pills" class="list-pills"></div>
+        <div id="list-description" class="list-description" hidden></div>
+        <div class="search-row">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="9" r="6"></circle>
+              <line x1="14" y1="14" x2="18" y2="18"></line>
+            </svg>
+          </span>
+          <input type="search" id="list-search" class="list-search" placeholder="Search this list…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+          <button type="button" id="list-search-clear" class="search-clear" aria-label="Clear search" hidden>×</button>
+        </div>
+        <div id="search-count" class="search-count" hidden></div>
+        <div id="filter-chips" class="filter-chips">
+          <span class="filter-label">Show:</span>
+          <button type="button" class="filter-chip active" data-filter="privacy:private">🔒 Private <span class="filter-count" data-filter-count="privacy:private">0</span></button>
+          <button type="button" class="filter-chip active" data-filter="privacy:public">🌐 Public <span class="filter-count" data-filter-count="privacy:public">0</span></button>
+          <button type="button" class="filter-chip active" data-filter="privacy:likely_public">🌐 Likely public <span class="filter-count" data-filter-count="privacy:likely_public">0</span></button>
+          <button type="button" class="filter-chip active" data-filter="privacy:unknown">? Unknown <span class="filter-count" data-filter-count="privacy:unknown">0</span></button>
+          <button type="button" class="filter-chip-clear" id="filter-clear" hidden>Clear filters</button>
+        </div>
+        <div class="sort-row">
+          <label class="muted small">Sort:</label>
+          <select id="list-sort" class="full-select inline">
+            <option value="reverse_chronological">Newest first</option>
+            <option value="chronological">Oldest first</option>
+            <option value="alphabetical">A → Z</option>
+          </select>
+          <span id="sort-caption" class="muted small"></span>
+          <button type="button" id="list-export-csv" class="select-toggle" style="margin-left:auto" disabled>Export CSV</button>
+          <button type="button" id="list-select-toggle" class="select-toggle">Select</button>
+        </div>
+        <div id="bulk-toolbar" class="bulk-toolbar" hidden></div>
+        <div id="list-output" class="list-output"></div>
+      </div>
+    </section>
+
+    <!-- Check view (merged Lookup + Filter) -->
+    <section class="view" data-view="check">
+      <div class="card" id="queue-card" hidden>
+        <div class="card-header">
+          <h2>Follow queue <span class="count-pill" id="queue-count">0</span></h2>
+          <div class="card-header-actions">
+            <button class="ghost-btn" id="queue-recheck" title="Re-evaluate every queued account against the current snapshot. Groups by 'already followed / pending / still net-new' so you can bulk-prune the ones you've already actioned.">↻ Re-check</button>
+            <button class="ghost-btn" id="queue-clear">Clear all</button>
+          </div>
+        </div>
+        <p class="muted small">Saved across sessions and shared between your Mac and phone. Tap a name to open Instagram and remove it from the queue.</p>
+        <div id="queue-recheck-result" class="queue-recheck-result" hidden></div>
+        <div id="queue-list" class="result-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Look up account</h2>
+        <p class="muted">Search a username or link to see full history. Bulk-paste many lines for a seen-vs-new report. Nothing gets added to the follow queue.</p>
+        <textarea id="lookup-input" rows="3" placeholder="@username or instagram.com/...&#10;Add more lines for a bulk lookup."></textarea>
+        <div class="check-actions">
+          <button class="primary" id="lookup-go">Look up</button>
+          <button type="button" class="ghost-btn" id="lookup-paste">Paste + look up</button>
+          <button type="button" class="ghost-btn" id="lookup-clear">Clear</button>
+        </div>
+        <div id="lookup-result"></div>
+        <!-- Recent lookups strip — populated by app.js from localStorage.
+             Click a chip to re-run the lookup. Hidden until there's at
+             least one entry so first-time users don't see a stub. -->
+        <div id="recent-lookups" class="recent-lookups" hidden></div>
+      </div>
+
+      <div class="card">
+        <h2>Add to follow queue</h2>
+        <p class="muted">Paste accounts to triage and stage for following. New entries (never seen, never requested) get added to the Follow queue above.</p>
+        <textarea id="queue-input" rows="3" placeholder="@username or instagram.com/...&#10;Add more lines for bulk."></textarea>
+        <div class="check-actions">
+          <button class="primary" id="queue-go">Add to queue</button>
+          <button type="button" class="ghost-btn" id="queue-input-paste">Paste + add</button>
+          <button type="button" class="ghost-btn" id="queue-input-clear">Clear</button>
+        </div>
+        <div id="queue-result"></div>
+      </div>
+    </section>
+
+    <!-- History view -->
+    <section class="view" data-view="history">
+      <div class="card">
+        <h2>History</h2>
+        <p class="muted">Counts over time across all snapshots. Tap any point to see what changed at that moment.</p>
+        <div class="history-toolbar">
+          <label class="muted small">Range:</label>
+          <select id="history-range" class="full-select inline">
+            <option value="all">All snapshots</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="365">Last year</option>
+          </select>
+          <button type="button" id="history-zoom-reset" class="ghost-btn" hidden>Reset zoom</button>
+        </div>
+        <div id="history-series" class="history-series"></div>
+        <div id="history-chart" class="history-chart"></div>
+        <div id="history-detail" class="history-detail"></div>
+      </div>
+
+    </section>
+
+    <!-- Activity view — chronological feed + analytics -->
+    <section class="view" data-view="activity">
+      <div class="card">
+        <div class="card-header">
+          <h2>📊 Activity analytics</h2>
+        </div>
+        <p class="muted">Conversion rates and follow-back patterns derived from your full activity history. Recomputes whenever the activity log refreshes.</p>
+        <div id="activity-stats" class="activity-stats"></div>
+      </div>
+
+      <!-- Public follow-back wait-time analysis. Distribution of how
+           long public accounts took to reciprocate, so the user can
+           pick an evidence-based "wait threshold" before unfollowing
+           non-reciprocating public accounts. Populated by
+           renderFollowbackWaitStats() in app.js. -->
+      <div class="card" id="followback-wait-card">
+        <div class="card-header">
+          <h2>⏱ Public follow-back wait times</h2>
+        </div>
+        <p class="muted">Among public accounts that did eventually follow you back, how long did they take? Use this to pick an evidence-based "give-up" threshold for unfollowing public accounts that haven't reciprocated. Computed from your full public follow-back history.</p>
+        <div id="followback-wait" class="followback-wait"></div>
+      </div>
+
+      <!-- Private follow-back wait-time analysis. Mirror of the public
+           version above for accounts you sent a request to that
+           eventually accepted AND followed back. Sourced from the
+           activity log so we can pair you_requested + new_follower
+           events per username. -->
+      <div class="card" id="private-wait-card">
+        <div class="card-header">
+          <h2>🔒 Private follow-back wait times</h2>
+        </div>
+        <p class="muted">For private accounts you sent a follow request to that eventually accepted AND followed you back, how long did the full cycle take? Bounded by snapshot frequency — real-world latency could be shorter if the accept happened between two of your imports.</p>
+        <div id="private-wait" class="followback-wait"></div>
+      </div>
+
+      <!-- Past-threshold actionable list. Public accounts you follow
+           who haven't reciprocated and are past the 90%-of-public-
+           follow-backs threshold from the wait-times card above. -->
+      <div class="card" id="past-threshold-card">
+        <div class="card-header">
+          <h2>🧹 Past-threshold cleanup</h2>
+        </div>
+        <p class="muted">Public accounts you follow who haven't followed back and are past the recommended wait threshold from the public-wait card. Click ↗ to open Instagram in a new tab and unfollow directly.</p>
+        <div id="past-threshold" class="past-threshold"></div>
+      </div>
+
+      <!-- Mutual longevity. How long mutual relationships last before
+           someone breaks them, split by who broke it. Mined from the
+           activity log. -->
+      <div class="card" id="mutual-longevity-card">
+        <div class="card-header">
+          <h2>🤝 Mutual longevity</h2>
+        </div>
+        <p class="muted">When a mutual ends, how long did it last on average? Split by who broke it (you vs. them). Each lifespan is measured from the earliest mutual signal to the breaking event.</p>
+        <div id="mutual-longevity" class="followback-wait"></div>
+      </div>
+
+      <!-- Best time-of-day / day-of-week to follow. Mines the activity
+           log for you_followed → subsequent new_follower pairs and
+           buckets the attempts + successes by the local-time hour
+           and weekday of YOUR follow. Helps answer: "when do my
+           follows convert best?" -->
+      <div class="card" id="best-time-card">
+        <div class="card-header">
+          <h2>🕐 Best time to follow</h2>
+        </div>
+        <p class="muted">Conversion rate of your <code>you_followed</code> events by hour-of-day and day-of-week (your local time). Hours/days with fewer than 5 attempts are dimmed because the rate isn't yet reliable. Higher bar = higher follow-back rate.</p>
+        <div id="best-time" class="followback-wait"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Activity log</h2>
+          <input type="search" id="activity-filter" aria-label="Search current or previous username" class="list-search" placeholder="Filter by username…" autocomplete="off" />
+        </div>
+        <div class="change-controls">
+          <select id="activity-range" aria-label="Date range">
+            <option value="0">All time</option><option value="1">Today</option>
+            <option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <select id="activity-order" aria-label="Log order">
+            <option value="new">Newest first</option><option value="old">Oldest first</option>
+          </select>
+          <button class="ghost-btn" type="button" id="activity-clear">Clear filters</button>
+        </div>
+        <div id="activity-log" class="activity-log"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Account detail modal -->
+  <div class="modal" id="account-modal" role="dialog" aria-modal="true" aria-label="Account details" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-body">
+      <button class="modal-close" data-close aria-label="Close">×</button>
+      <div id="account-detail"></div>
+    </div>
+  </div>
+
+  <!-- Missing IG files modal -->
+  <div class="modal" id="missing-files-modal" role="dialog" aria-modal="true" aria-label="Missing Instagram files" hidden>
+    <div class="modal-backdrop" data-mf-close></div>
+    <div class="modal-body">
+      <button class="modal-close" data-mf-close aria-label="Close">×</button>
+      <div id="missing-files-content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/static/app.js?v=62"></script>
+  <script src="/static/command-bar.js?v=1"></script>
+</body>
+</html>

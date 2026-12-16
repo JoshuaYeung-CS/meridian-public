@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>Social Climber</title>
+</head>
+<body>
+  <header class="head">
+    <h1>Social Climber</h1>
+    <span class="status" id="status">checking…</span>
+  </header>
+
+  <section class="card">
+    <h2>Run export</h2>
+    <p class="muted">Opens Meta's data-export page and auto-fills it with your saved preferences (JSON, followers + following, all time, Google Drive). You handle the password if it asks.</p>
+    <div class="run-row">
+      <button class="primary" id="run-export">Run export</button>
+      <button class="secondary" id="stop-export" title="Cancel an in-progress export and prevent auto-resume on the next page load">Stop</button>
+      <button class="secondary" id="run-export-now" title="Fire the auto-export immediately and re-anchor the schedule. Disabled while a run is in flight.">▶ Now</button>
+    </div>
+    <div class="schedule-row">
+      <label class="schedule-toggle">
+        <input type="checkbox" id="schedule-on" />
+        <span>Run automatically every</span>
+      </label>
+      <input type="number" id="schedule-amount-min" min="1" step="1" value="1" inputmode="numeric" />
+      <span class="schedule-dash">–</span>
+      <input type="number" id="schedule-amount-max" min="1" step="1" value="1" inputmode="numeric" />
+      <select id="schedule-unit">
+        <option value="minutes">minutes</option>
+        <option value="hours" selected>hours</option>
+        <option value="days">days</option>
+      </select>
+      <span class="schedule-status muted small" id="schedule-status"></span>
+    </div>
+    <p class="muted small schedule-hint">Set min = max for a fixed cadence. A different range (e.g. 15–30 min) makes each run land at a random time inside that window so the pattern looks less robotic to Instagram.</p>
+  </section>
+
+  <section class="card">
+    <h2>Tools</h2>
+    <button class="secondary" id="save-all-tabs">Save all open IG tabs to follow queue</button>
+    <button class="secondary" id="copy-debug-log" style="margin-top:6px" title="Copy the recent [Social Climber] console output to your clipboard">📋 Copy debug log</button>
+  </section>
+
+  <section class="card collapsible">
+    <button type="button" class="card-toggle" data-collapse="settings" aria-expanded="true">
+      <h2>Settings</h2>
+      <span class="card-chevron" aria-hidden="true">▾</span>
+    </button>
+    <div class="card-body">
+      <label class="row">
+        <span>Tracker URL</span>
+        <input type="text" id="tracker-url" placeholder="http://127.0.0.1:8000" />
+      </label>
+      <label class="row">
+        <span>Save IG password (opt-in, used only on the verify-password screen)</span>
+        <input type="password" id="ig-password" autocomplete="off" placeholder="(leave empty for manual entry)" />
+      </label>
+      <label class="row">
+        <span>Notification email (for the "Fill notification email" button)</span>
+        <input type="email" id="notification-email" autocomplete="off" placeholder="you@example.com" />
+      </label>
+      <label class="row">
+        <span>Google account email (auto-pick on the OAuth chooser)</span>
+        <input type="email" id="google-account-email" autocomplete="off" placeholder="(leave empty to pick manually)" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" id="autosubmit-google" />
+        <span>Auto-click "Continue" on Google OAuth</span>
+      </label>
+      <label class="row check">
+        <input type="checkbox" id="show-overlay" checked />
+        <span>Show profile overlay on instagram.com</span>
+      </label>
+      <label class="row check">
+        <input type="checkbox" id="allow-trusted-clicks" />
+        <span title="The export wizard's React buttons reject synthetic clicks, so the extension uses chrome.debugger for those clicks — which makes Chrome show its yellow 'Social Climber has started debugging this browser' infobar. Default OFF so day-to-day browsing never sees that banner. Turn ON only while you're running the export wizard (and the wizard fails some clicks).">Allow trusted clicks (shows Chrome's yellow "debugging this browser" banner — only needed for the export wizard)</span>
+      </label>
+      <p class="muted" style="font-size:11px; margin: 6px 0;">Failure alerts (push to phone on 2+ consecutive failures) are configured server-side at <code>~/.config/igtracker/push.json</code>. iMessage to your own number is recommended — no third-party app, E2E by Apple. See the server <code>/api/push</code> docs.</p>
+      <button class="secondary" id="save-settings">Save settings</button>
+    </div>
+  </section>
+
+  <section class="card" id="export-stats-card" hidden>
+    <h2>Recent exports</h2>
+    <div class="export-stats-summary muted small" id="export-stats-summary"></div>
+    <ul class="export-history" id="export-history"></ul>
+  </section>
+
+  <footer class="foot">
+    <span id="extension-version">v?.?.? · all data stays local</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

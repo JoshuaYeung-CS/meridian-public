@@ -1,0 +1,3259 @@
+:root {
+  /* ── Observatory theme — a quiet view of your orbit ────────────────────
+     Elevation comes from lightness steps, not boxes and borders. The whole
+     colour budget is two diff signals and nothing else:
+        amber = drifted   (unfollows, silent kicks, over-long waits)
+        sage  = returned  (new followers, follow-backs) — dimmer on purpose
+     Everything else is grey, so the signal never competes with decoration.
+     ─────────────────────────────────────────────────────────────────── */
+
+  /* ground — cool-violet night */
+  --bg:        #0B0D12;
+  --surface-1: #12141B;
+  --surface-2: #171A22;
+  --surface-3: #1E222C;
+  --hair:      rgba(150,165,200,.12);
+  --hair-2:    rgba(150,165,200,.18);
+
+  /* ink — desaturated, never pure white */
+  --ink:   #E6E9F0;
+  --ink-2: #A2A9B8;
+  --ink-3: #6B7280;
+
+  /* the two signals — plus indigo reserved for infra/links only */
+  --amber:      #E8A24C;
+  --amber-dim:  rgba(232,162,76,.13);
+  --sage:       #6FC7B0;
+  --sage-dim:   rgba(111,199,176,.12);
+  --indigo:     #7C8CFF;
+  --indigo-dim: rgba(124,140,255,.12);
+  --danger:     #E0788A;   /* genuine destructive only — muted, never alarm */
+
+  /* faces — three Apple system families, no CDN. tabular-nums on all data. */
+  --serif: "New York","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --sans:  -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+  --mono:  "SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+
+  /* geometry · rhythm · motion */
+  --r-sm: 7px; --r-md: 11px; --r-lg: 16px;
+  --sp: 22px;
+  --ease: cubic-bezier(.22,.61,.36,1);
+
+  /* back-compat aliases — existing components reference these names; they
+     now resolve onto the observatory palette so the whole DOM reskins at once,
+     then get refined per-component in later phases. */
+  --bg-elev:      var(--surface-1);
+  --bg-elev-2:    var(--surface-2);
+  --border:       var(--hair);
+  --text:         var(--ink);
+  --muted:        var(--ink-2);
+  --accent:       var(--indigo);
+  --accent-hover: #9AA6FF;
+  --accent-soft:  var(--indigo-dim);
+  --good:         var(--sage);
+  --warn:         var(--amber);
+  --bad:          var(--danger);
+  --violet:       var(--indigo);
+  --pink:         var(--indigo);
+  --teal:         var(--sage);
+  --radius:       var(--r-md);
+  --shadow:       0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.55);
+  --gradient-accent: linear-gradient(135deg, var(--indigo) 0%, var(--sage) 100%);
+}
+
+/* The UI is a single dark observatory theme — the former
+   prefers-color-scheme:light overrides are intentionally retired; the whole
+   palette is designed for the dark ground only. */
+
+* { box-sizing: border-box; }
+
+/* Respect the OS "reduce motion" setting — collapse all animations and
+   transitions (spinners, banners, hovers) to near-instant for users who
+   opt out of motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Global slim themed scrollbars — replaces the chunky white OS
+   scrollbar that breaks the dark-mode aesthetic everywhere it
+   appears (page, modals, scrollable lists, tag-bucket dropdowns).
+   Firefox gets the standardized thin/color rules; WebKit gets a
+   6-8px translucent thumb that highlights on hover. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(143, 143, 153, 0.35) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(143, 143, 153, 0.30);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(124, 140, 255, 0.55);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner { background: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  min-height: 100vh;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: env(safe-area-inset-top, 12px) 16px 12px 16px;
+  padding-top: max(env(safe-area-inset-top, 12px), 12px);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: saturate(180%) blur(10px);
+}
+.brand {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.snapshot-pill {
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 140, 255, 0.3);
+}
+.tz-pill {
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* ── ⌘K command bar ─────────────────────────────────────────────────── */
+.cmdk-open {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-1);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-sm);
+  padding: 4px 9px;
+  cursor: pointer;
+  transition: color 120ms var(--ease), border-color 120ms var(--ease);
+}
+.cmdk-open:hover { color: var(--indigo); border-color: var(--indigo); }
+.cmdk { position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
+.cmdk-backdrop { position: absolute; inset: 0; background: rgba(11, 13, 18, 0.55); animation: dossier-fade-in 170ms var(--ease); }
+.cmdk-panel {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  background: var(--surface-2);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+  animation: cmdk-in 170ms var(--ease);
+}
+@keyframes cmdk-in { from { opacity: 0; transform: translateY(-8px); } }
+.cmdk-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 14px 16px;
+}
+.cmdk-panel input:focus { outline: none; }
+.cmdk-panel input::placeholder { color: var(--ink-3); }
+.cmdk-results { max-height: 320px; overflow-y: auto; }
+.cmdk-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--hair);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.cmdk-item:last-child { border-bottom: 0; }
+.cmdk-item.sel { background: var(--indigo-dim); }
+.cmdk-item-title { flex: 1; min-width: 0; }
+.cmdk-item-sub { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; flex: none; }
+.cmdk-op { color: var(--amber); font-family: var(--mono); }
+.cmdk-mono { font-family: var(--mono); }
+.cmdk-muted { color: var(--ink-3); }
+.cmdk-hint {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-top: 1px solid var(--hair);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+@media (max-width: 480px) {
+  .cmdk { padding-top: 8vh; }
+  .cmdk-open { display: none; }  /* keyboard affordance is desktop chrome */
+}
+
+.tabs {
+  display: flex;
+  gap: 0;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 53px;
+  z-index: 9;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Hide the horizontal scrollbar visually — it's only needed on
+     extremely narrow viewports and looks ugly when always-show
+     scrollbars are set in the OS. Scroll still works via touch. */
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  /* Anchor reset — these were buttons until tabs gained cmd-click new-tab
+     support. Anchors default to inline + underlined text, neither of
+     which we want; pin display, text-align, and decoration explicitly so
+     the markup change doesn't drift the layout. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex: 1 0 auto;
+  /* Reserve the active 3px underline space at rest with a 3px transparent
+     bottom border. Without this, switching tabs shifted the row by 1px
+     because the active tab took 3px and the inactive ones only 2px. */
+  padding: 12px 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.tab:hover { color: var(--text); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 4px; }
+
+main {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.view { display: none; flex-direction: column; gap: 14px; }
+/* Tab switches settle in (fade + 6px rise) instead of snapping. The
+   animation replays only when .active is newly applied, so re-renders of
+   an already-active view don't flash. */
+.view.active { display: flex; animation: view-settle 340ms var(--ease); }
+@keyframes view-settle { from { opacity: 0; transform: translateY(6px); } }
+
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  /* Subtle hover-lift for cards that contain a clickable head
+     (notes, public/private follow-back). The
+     transition is slight enough to feel "interactive" without
+     looking flashy; cards without internal links won't hover-lift
+     because they don't have a hover trigger. */
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.card:has(.notes-card-head:hover) {
+  border-color: rgba(124, 140, 255, 0.30);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3),
+              0 8px 24px rgba(124, 140, 255, 0.10);
+}
+/* Better focus ring across the site — replaces the browser default
+   solid-blue outline with a soft glow that matches the theme.
+   :focus-visible (not :focus) so mouse clicks don't trigger it,
+   only keyboard navigation. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.card h2 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.card-open-link {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  transition: color 120ms var(--ease), background 120ms var(--ease);
+}
+.card-open-link:hover { color: var(--accent); background: var(--bg-elev-2); }
+
+.auto-import-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.auto-import-toggle input[type="checkbox"] {
+  margin: 2px 0 0 0;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.auto-import-toggle b { color: var(--text); }
+
+.watch-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.watch-folder-row input[type="text"] {
+  flex: 1;
+  min-width: 200px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.watch-folder-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.watch-folder-row .ghost-btn { padding: 6px 10px; font-size: 12px; }
+.muted { color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
+code {
+  background: var(--bg-elev-2);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.primary {
+  appearance: none;
+  background: var(--accent);
+  color: var(--bg);
+  border: 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+.primary:hover { background: var(--accent-hover); }
+.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.primary.big { padding: 14px 20px; font-size: 16px; width: 100%; }
+
+.drop-card {
+  text-align: center;
+  border: 2px dashed var(--border);
+  background: var(--bg-elev);
+}
+.drop-card.dragover {
+  border-color: var(--indigo);
+  background: var(--indigo-dim);
+}
+.drop-card .hint { font-size: 13px; color: var(--muted); margin-top: 10px; }
+/* The importer stays pinned at the top of Home — dropping a fresh export is
+   the thing you do most, so it's always the first, clearest target, with the
+   diff of what changed sitting right below it. */
+.drop-card { border-radius: var(--r-lg); }
+
+/* Drop-anywhere overlay: drag a .zip onto the window and the whole surface
+   becomes the import target (body.dropping is toggled from the drag handlers). */
+#drop-overlay {
+  position: fixed; inset: 0; z-index: 9999; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(11, 13, 18, 0.82);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+body.dropping #drop-overlay { display: flex; }
+.drop-overlay-inner {
+  font-family: var(--serif); font-size: 25px; color: var(--ink);
+  border: 2px dashed var(--indigo); border-radius: var(--r-lg);
+  padding: 44px 60px; background: var(--indigo-dim); text-align: center;
+  display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 80vw;
+}
+.drop-overlay-icon { font-size: 42px; line-height: 1; color: var(--indigo); }
+.drop-overlay-sub { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); }
+
+.status {
+  margin-top: 12px;
+  font-size: 14px;
+  min-height: 20px;
+  text-align: left;
+}
+.status .ok { color: var(--good); }
+.status .err { color: var(--bad); }
+.status .pending { color: var(--muted); }
+.status .warn-box {
+  margin-top: 8px;
+  background: rgba(232, 162, 76, 0.10);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.status .warn-box ul { margin: 6px 0 0 18px; padding: 0; }
+.status .warn-box li { margin-bottom: 2px; }
+
+/* Clickable variant of the badge — opens the missing-files modal. Looks
+   like the badge but reads as a button (pointer + hover + ⓘ affordance).
+   Inline so it sits inside the one-line "✓ N imported…" summary. */
+.status button.warn-box-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s var(--ease);
+}
+.status button.warn-box-btn:hover {
+  background: rgba(232, 162, 76, 0.20);
+}
+.warn-box-caret { opacity: 0.85; font-size: 12px; }
+
+/* Missing-files modal content (reuses .modal / .modal-backdrop / .modal-body). */
+.mf-title { margin: 0 0 8px; font-size: 16px; color: var(--warn); }
+.mf-note { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.mf-import { margin-bottom: 12px; }
+.mf-import-head { font-size: 13px; margin-bottom: 4px; }
+.mf-import-head code { font-size: 12px; color: var(--muted); }
+.mf-list { margin: 0 0 0 18px; padding: 0; }
+.mf-list li { margin-bottom: 3px; font-size: 13px; }
+
+.alerts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Same scrollable-list pattern as the notes / public-followback /
+     private-accepted / request-rejected cards. Cap at ~5 rows tall,
+     show a slim themed scrollbar, fade the bottom edge so users
+     intuit there's more below. */
+  max-height: 280px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+  padding-bottom: 8px;
+}
+.alerts::-webkit-scrollbar { width: 6px; }
+.alerts::-webkit-scrollbar-track { background: transparent; }
+.alerts::-webkit-scrollbar-thumb {
+  background: rgba(124, 140, 255, 0.4);
+  border-radius: 3px;
+}
+.alerts::-webkit-scrollbar-thumb:hover {
+  background: rgba(124, 140, 255, 0.7);
+}
+.alerts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  border-left: 3px solid var(--muted);
+  font-size: 14px;
+}
+.alerts li.high { border-left-color: var(--amber); }
+.alerts li.normal { border-left-color: var(--warn); }
+.alerts li.good { border-left-color: var(--good); }
+
+/* ── Observatory Home — the git --stat summary + itemised diff rows ─────── */
+.statline {
+  font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums;
+  color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 16px;
+  align-items: center; margin-bottom: 10px;
+}
+.statline .amb { color: var(--amber); }
+.statline .sg  { color: var(--sage); }
+.statline .mut { color: var(--ink-3); }
+.statbar {
+  height: 5px; border-radius: 3px; display: flex; overflow: hidden;
+  margin: 0 0 16px; background: var(--surface-2);
+}
+.statbar i { display: block; height: 100%; }
+.alerts li .drow-sign {
+  font-family: var(--mono); font-size: 14px; width: 14px; flex: none;
+  text-align: center; color: var(--ink-3); align-self: flex-start; margin-top: 1px;
+}
+.alerts li.high .drow-sign, .alerts li.normal .drow-sign { color: var(--amber); }
+.alerts li.good .drow-sign { color: var(--sage); }
+.alerts li .drow-body { flex: 1; min-width: 0; }
+.alerts li .drow-body .handle { color: var(--ink); }
+.alerts li .drow-when {
+  font-family: var(--mono); font-size: 12px; color: var(--ink-3);
+  font-variant-numeric: tabular-nums; flex: none; white-space: nowrap; align-self: center;
+}
+/* Observatory voice — serif for the section headers (the observatory register). */
+.view .card > h2,
+.view .card .card-header h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.01em; }
+.alerts li .username { font-weight: 600; }
+/* New-alert highlight: subtle accent-colored background tint + glow.
+   Distinguishes "this just appeared in the latest export" without
+   being noisy. The 🆕 inline badge gives extra visual cue. */
+.alerts li.is-new {
+  background: linear-gradient(90deg, rgba(124, 140, 255, 0.14), var(--bg-elev-2) 60%);
+  box-shadow: inset 0 0 0 1px rgba(124, 140, 255, 0.22);
+}
+.alert-new-badge {
+  display: inline-block;
+  font-size: 11px;
+  margin-right: 4px;
+  filter: saturate(1.2);
+}
+.alerts-diff-summary {
+  margin-bottom: 8px;
+}
+.alert-diff-new { color: var(--accent); font-weight: 600; }
+.alert-diff-cleared { color: var(--good); }
+.alert-ack-link {
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 400;
+}
+.alert-ack-link:hover { color: var(--accent); }
+.alerts li .open-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.summary-grid .stat {
+  background: var(--bg-elev-2);
+  padding: 10px 12px;
+  border-radius: 8px;
+  /* Reset anchor defaults — these tiles are rendered as <a> so cmd-
+     click opens the linked list in a new tab. Without these resets the
+     browser would underline + blue-color them. */
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.summary-grid .stat.clickable {
+  cursor: pointer;
+  transition: background 120ms var(--ease), transform 120ms var(--ease);
+  border: 1px solid transparent;
+}
+.summary-grid .stat.clickable:hover {
+  background: var(--border);
+  border-color: var(--accent);
+}
+.summary-grid .stat.clickable:active { transform: scale(0.98); }
+.summary-grid .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.summary-grid .stat .value { font-size: 22px; font-weight: 600; color: var(--ink); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.bucket-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.bucket-btn {
+  flex: 1 1 30%;
+  min-width: 110px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease), transform 120ms var(--ease);
+  text-decoration: none;
+}
+.bucket-btn:visited { color: inherit; }
+.bucket-btn:hover { transform: translateY(-1px); }
+.bucket-btn:active { transform: translateY(0); }
+.bucket-btn .count { font-size: 12px; font-weight: 600; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* Inline filter/sort chip — smaller than bucket-btn, used in the
+   public-followbacks sort row. The .chip-active variant darkens the
+   background so the user has a clear "this is the current view"
+   signal without a leading checkmark. */
+.chip-btn {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  line-height: 1.4;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease);
+}
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn.chip-active {
+  background: var(--indigo-dim);
+  border-color: var(--indigo);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Time-delta pill rendered next to entries in the public follow-backs
+   list — colour-coded by how long they took to reciprocate. */
+.followback-delta {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 4px;
+  vertical-align: baseline;
+}
+.followback-delta.delta-fast {
+  background: rgba(111, 199, 176, 0.18);
+  color: var(--sage);
+}
+.followback-delta.delta-medium {
+  background: rgba(124, 140, 255, 0.18);
+  color: var(--accent);
+}
+.followback-delta.delta-slow {
+  background: rgba(232, 162, 76, 0.18);
+  color: var(--warn);
+}
+
+/* ── Public follow-back wait-time analytics ───────────────────
+   Sits in the Activity view under the conversion analytics card.
+   Headline recommendation up top + 4-card grid (distribution,
+   percentiles, slowest, fastest). The distribution bars are
+   horizontal so they read well next to the bucket labels. */
+.followback-wait-rec {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(111, 199, 176, 0.10), rgba(124, 140, 255, 0.08));
+  border: 1px solid rgba(111, 199, 176, 0.25);
+  border-radius: 10px;
+}
+.rec-headline { display: flex; gap: 12px; align-items: flex-start; }
+.rec-emoji { font-size: 28px; line-height: 1; }
+.rec-line { font-size: 15px; line-height: 1.4; }
+.rec-line strong { color: var(--text); }
+
+.followback-wait-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.followback-wait-card {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.followback-wait-card .stats-card-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.dist-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 30px 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.dist-label { color: var(--text); }
+.dist-bar-wrap {
+  height: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.dist-bar {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 200ms ease-out;
+}
+.dist-bar.dist-fast   { background: rgba(111, 199, 176, 0.55); }
+.dist-bar.dist-medium { background: rgba(124, 140, 255, 0.55); }
+.dist-bar.dist-slow   { background: rgba(232, 162, 76, 0.55); }
+.dist-count { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.dist-pct { text-align: right; }
+
+.example-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.example-row .notes-user { color: var(--text); text-decoration: none; }
+.example-row .notes-user:hover { color: var(--accent); }
+
+/* Past-threshold actionable cleanup list. Each row mirrors the
+   shape of a list row but with an explicit ↗-to-IG button so the
+   cleanup workflow is one tap per account. */
+.past-threshold-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.past-threshold-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto auto 28px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(232, 162, 76, 0.06);
+  border: 1px solid rgba(232, 162, 76, 0.20);
+  font-size: 13px;
+}
+.past-threshold-row:hover {
+  background: rgba(232, 162, 76, 0.10);
+  border-color: rgba(232, 162, 76, 0.35);
+}
+.past-threshold-row .notes-user {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+}
+.past-threshold-row .notes-user:hover { color: var(--accent); }
+.past-threshold-open {
+  text-align: center;
+  text-decoration: none;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-elev-2);
+}
+.past-threshold-open:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.past-threshold-row {
+  /* Reflow: 5-column grid with the cleaned button at the end. */
+  grid-template-columns: minmax(120px, 1fr) auto auto 28px 28px;
+}
+.past-threshold-clear {
+  background: var(--bg-elev-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1;
+}
+.past-threshold-clear:hover {
+  background: rgba(111, 199, 176, 0.20);
+  border-color: rgba(111, 199, 176, 0.50);
+  color: var(--sage);
+}
+
+/* Wait-time callout in the account detail modal. Subtle blue when
+   within the threshold ("you've been waiting Xd, still within Yd
+   normal window"), orange-warn when past it. */
+.wait-callout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  font-size: 13px;
+  background: rgba(124, 140, 255, 0.10);
+  border: 1px solid rgba(124, 140, 255, 0.30);
+  color: var(--text);
+}
+.wait-callout.wait-callout-past {
+  background: rgba(232, 162, 76, 0.12);
+  border-color: rgba(232, 162, 76, 0.45);
+}
+.wait-callout .wait-emoji { font-size: 16px; line-height: 1; }
+
+/* Best-time-to-follow histogram. 24 or 7 columns side-by-side with
+   per-column rate label + sample-size hint. Cells with n<5 attempts
+   render dim because the rate isn't reliable yet. */
+.best-time-wide { grid-column: 1 / -1; }
+.best-time-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 0 8px;
+  overflow-x: auto;
+}
+.best-time-col {
+  flex: 1 0 0;
+  min-width: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.best-time-col.best-time-dim { opacity: 0.35; }
+.best-time-bar-wrap {
+  height: 64px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.best-time-bar {
+  width: 70%;
+  border-radius: 2px 2px 0 0;
+  transition: height 200ms ease-out;
+}
+.best-time-rate {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.best-time-label { font-size: 10px; color: var(--muted); }
+.best-time-n { font-size: 9px; }
+
+/* Accounts recently opened on the phone. */
+.iphone-mirror-list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+}
+.iphone-tile {
+  flex: 0 0 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 120ms var(--ease), transform 120ms var(--ease);
+}
+.iphone-tile:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.iphone-tile-handle {
+  font-weight: 600;
+  font-size: 11px;
+  max-width: 88px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.iphone-tile-ago {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* Latest-public-follow-back banner pinned above the Alerts feed.
+   Subtle so it doesn't compete with alerts, but visible enough that
+   the user notices when a fresh follow-back happens. */
+.latest-followback-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: var(--sage-dim);
+  border: 1px solid rgba(111, 199, 176, 0.30);
+  font-size: 13px;
+  color: var(--text);
+}
+.latest-followback-banner .icon { font-size: 16px; }
+.latest-followback-banner a { color: var(--sage); font-weight: 600; }
+.latest-followback-banner .muted { color: var(--muted); font-size: 12px; }
+
+/* Per-bucket tinting so the home buckets read at a glance. */
+/* The observatory theme retires the nine equal-weight bucket colours — buckets are now
+   neutral chips (colour is reserved for the two diff signals). Favourites
+   and stars keep a faint amber count so they still read as "kept"; the
+   genuinely cautionary buckets get a restrained amber accent. */
+.bucket-btn[data-flag="favorite"] .count,
+.bucket-btn[data-flag="star"] .count { color: var(--amber); }
+.bucket-btn[data-flag="want_remove"],
+.bucket-btn[data-flag="deactivated"],
+.bucket-btn[data-flag="unavailable"] { border-color: rgba(232, 162, 76, 0.28); }
+.bucket-btn[data-flag="want_remove"] .count,
+.bucket-btn[data-flag="deactivated"] .count,
+.bucket-btn[data-flag="unavailable"] .count { color: var(--amber); }
+
+.lookup-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.lookup-form input {
+  flex: 1;
+  min-width: 180px;
+  padding: 12px;
+  font-size: 16px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+#lookup-result { margin-top: 12px; }
+
+.full-select {
+  width: 100%;
+  padding: 10px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.full-select.inline { width: auto; flex: 1; margin-bottom: 0; }
+.sort-row { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+.small { font-size: 12px; }
+
+/* Per-list search bar — sits below the list-kind select.
+   Self-contained: tap targets are bounded, focus ring stays inside the row,
+   no z-index conflict with sticky topbar/tabs above. */
+.search-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 0 8px;
+}
+.search-row .search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  display: flex;
+}
+.list-search {
+  width: 100%;
+  padding: 10px 36px 10px 36px;
+  font-size: 15px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.list-search::-webkit-search-decoration,
+.list-search::-webkit-search-cancel-button,
+.list-search::-webkit-search-results-button,
+.list-search::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+}
+.list-search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.list-search:focus + .search-clear { color: var(--text); }
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.search-clear:hover { color: var(--text); background: var(--bg-elev-2); }
+.search-clear:active { background: var(--border); }
+.search-clear[hidden] { display: none; }
+.search-count {
+  font-size: 12px;
+  color: var(--muted);
+  margin: -4px 0 8px;
+  padding: 0 4px;
+}
+.search-count[hidden] { display: none; }
+.list-row .timing {
+  font-size: 12px;
+  color: var(--muted);
+  flex-shrink: 0;
+  text-align: right;
+  background: var(--bg-elev);
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.list-row .timing.chip-never {
+  color: var(--bad);
+  border-color: rgba(224, 120, 138, 0.4);
+  background: rgba(224, 120, 138, 0.08);
+}
+.list-row .timing.chip-stopped {
+  color: var(--warn);
+  border-color: rgba(232, 162, 76, 0.4);
+  background: rgba(232, 162, 76, 0.08);
+}
+.list-row .timing.chip-bucket-action {
+  color: var(--bad);
+  border-color: rgba(224, 120, 138, 0.4);
+  background: rgba(224, 120, 138, 0.10);
+}
+.list-row .timing.chip-bucket-warn {
+  color: var(--warn);
+  border-color: rgba(232, 162, 76, 0.4);
+  background: rgba(232, 162, 76, 0.08);
+}
+.list-row .timing.chip-bucket-pending {
+  color: var(--accent);
+  border-color: rgba(124, 140, 255, 0.4);
+  background: rgba(124, 140, 255, 0.08);
+}
+.list-row .timing.chip-bucket-stopped {
+  color: var(--muted);
+  border-color: var(--border);
+  background: var(--bg-elev-2);
+}
+.list-row .timing.chip-bucket-good {
+  color: var(--good);
+  border-color: rgba(111, 199, 176, 0.4);
+  background: rgba(111, 199, 176, 0.08);
+}
+.list-row .timing.chip-rel-good {
+  color: var(--good);
+  border-color: rgba(111, 199, 176, 0.4);
+  background: rgba(111, 199, 176, 0.08);
+}
+.list-row .timing.chip-rel-warn {
+  color: var(--warn);
+  border-color: rgba(232, 162, 76, 0.4);
+  background: rgba(232, 162, 76, 0.08);
+}
+.list-row .timing.chip-rel-info {
+  color: var(--accent);
+  border-color: rgba(124, 140, 255, 0.4);
+  background: rgba(124, 140, 255, 0.08);
+}
+.list-row .timing.chip-rel-muted {
+  color: var(--muted);
+  border-color: var(--border);
+  background: var(--bg-elev-2);
+}
+.list-row .sub .never { color: var(--bad); font-weight: 500; }
+.list-row .sub .info-tag {
+  background: rgba(124, 140, 255, 0.10);
+  color: var(--accent);
+  border: 1px solid rgba(124, 140, 255, 0.30);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.list-row .sub .privacy-tag {
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.list-row .sub .privacy-private {
+  background: rgba(232, 162, 76, 0.10);
+  color: var(--warn);
+  border: 1px solid rgba(232, 162, 76, 0.30);
+}
+.list-row .sub .privacy-public {
+  background: rgba(111, 199, 176, 0.10);
+  color: var(--good);
+  border: 1px solid rgba(111, 199, 176, 0.30);
+}
+.list-row .sub .recip-gap {
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.list-row .sub .recip-instant {
+  background: rgba(111, 199, 176, 0.14);
+  color: var(--good);
+  border: 1px solid rgba(111, 199, 176, 0.40);
+}
+.list-row .sub .recip-fast {
+  background: rgba(124, 140, 255, 0.10);
+  color: var(--accent);
+  border: 1px solid rgba(124, 140, 255, 0.30);
+}
+.list-row .sub .recip-slow {
+  background: rgba(232, 162, 76, 0.10);
+  color: var(--warn);
+  border: 1px solid rgba(232, 162, 76, 0.30);
+}
+.list-row .sub .recip-late {
+  background: rgba(224, 120, 138, 0.10);
+  color: var(--bad);
+  border: 1px solid rgba(224, 120, 138, 0.30);
+}
+.list-row.stale { opacity: 0.55; }
+.list-row.stale:hover { opacity: 0.85; }
+.list-row .username-block { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.list-row .username-block .sub { font-size: 11px; color: var(--muted); }
+
+.list-output { display: flex; flex-direction: column; gap: 6px; }
+.list-section {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 12px 4px 4px;
+  border-top: 1px solid var(--border);
+}
+.list-section:first-child { border-top: 0; padding-top: 4px; }
+
+.history-toolbar { display: flex; align-items: center; gap: 8px; margin: 8px 0 8px; flex-wrap: wrap; }
+.history-toolbar .full-select.inline { flex: 0 1 auto; max-width: 220px; }
+.history-series {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 120ms var(--ease), background 120ms var(--ease), color 120ms var(--ease);
+}
+.series-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip-color, var(--muted));
+  opacity: 0.45;
+  transition: opacity 120ms var(--ease), transform 120ms var(--ease);
+  flex-shrink: 0;
+}
+.series-chip:hover {
+  border-color: var(--chip-color, var(--accent));
+  color: var(--text);
+}
+.series-chip[data-on="true"] {
+  border-color: var(--chip-color);
+  background: color-mix(in srgb, var(--chip-color) 14%, transparent);
+  color: var(--text);
+}
+.series-chip[data-on="true"] .series-chip-dot {
+  opacity: 1;
+  transform: scale(1.1);
+}
+.series-chip:focus-visible {
+  outline: 2px solid var(--chip-color, var(--accent));
+  outline-offset: 1px;
+}
+.history-chart { background: var(--bg-elev-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; position: relative; }
+.history-svg { width: 100%; height: auto; cursor: crosshair; user-select: none; touch-action: pan-y; }
+.hover-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  box-shadow: var(--shadow);
+  min-width: 120px;
+  z-index: 5;
+}
+.hover-tooltip[hidden] { display: none; }
+.hover-tooltip .tt-time { font-weight: 600; margin-bottom: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+.hover-tooltip > div { display: flex; align-items: center; gap: 6px; line-height: 1.7; }
+.hover-tooltip .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.hover-tooltip strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.history-detail { margin-top: 14px; }
+.history-detail .history-snapshot { background: var(--bg-elev-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.history-detail h3 { margin: 0 0 8px; font-size: 14px; }
+.history-counts { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font-size: 13px; }
+.history-counts .up { color: var(--good); font-weight: 500; margin-left: 4px; }
+.history-counts .down { color: var(--bad); font-weight: 500; margin-left: 4px; }
+.diff-block { margin: 8px 0; font-size: 13px; }
+.diff-block strong { color: var(--text); }
+.diff-name { display: inline-block; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin: 2px 2px 0 0; font-size: 12px; }
+.suppressed-footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.suppressed-footer > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0;
+}
+.suppressed-footer > summary::-webkit-details-marker { display: none; }
+.suppressed-footer > summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  transition: transform 100ms var(--ease);
+}
+.suppressed-footer[open] > summary::before { transform: rotate(90deg); }
+.suppressed-footer-body { margin-top: 6px; }
+
+/* Activity log under History tab. Flat per-username feed, newest-first. */
+.activity-log { display: flex; flex-direction: column; gap: 0; max-height: 80vh; overflow-y: auto; padding-right: 4px; }
+.activity-log .al-meta { padding: 4px 4px 8px; }
+.al-toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; position: sticky; top: 0; background: var(--bg-elev); z-index: 1; }
+.al-chip {
+  appearance: none;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.al-chip.active { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.al-chip.al-good.active  { color: var(--good); border-color: rgba(111, 199, 176, 0.5);  background: rgba(111, 199, 176, 0.10); }
+.al-chip.al-bad.active   { color: var(--bad);  border-color: rgba(224, 120, 138, 0.5);  background: rgba(224, 120, 138, 0.10); }
+.al-chip.al-info.active  { color: var(--accent); border-color: rgba(124, 140, 255, 0.5); background: rgba(124, 140, 255, 0.12); }
+.al-day {
+  position: sticky;
+  top: 36px;
+  background: var(--bg-elev);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 12px 6px 6px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.al-day .al-day-count {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.al-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+.al-row:last-child { border-bottom: 0; }
+.al-row.clickable { cursor: pointer; transition: background 100ms var(--ease); }
+.al-row.clickable:hover { background: rgba(255, 255, 255, 0.04); }
+.al-row .al-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.al-detail {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 180px;
+  flex: 1 1 220px;
+}
+.al-time-cell {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 52px;
+  flex-shrink: 0;
+}
+.al-kind-pill {
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.al-kind-pill.al-good  { color: var(--good); border-color: rgba(111, 199, 176, 0.35); background: rgba(111, 199, 176, 0.08); }
+.al-kind-pill.al-bad   { color: var(--bad);  border-color: rgba(224, 120, 138, 0.35); background: rgba(224, 120, 138, 0.08); }
+.al-kind-pill.al-info  { color: var(--accent); border-color: rgba(124, 140, 255, 0.35); background: rgba(124, 140, 255, 0.08); }
+.al-kind-pill.al-muted { color: var(--muted); }
+.al-more { width: 100%; margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .al-detail {
+    flex-basis: 100%;
+    margin-left: 52px;
+    min-width: 0;
+  }
+}
+
+/* Unique-accounts summary block. Renders above the chronological feed
+ * when exactly one kind chip is selected, giving a deduped "who" view
+ * (e.g. "30 unique accounts that unfollowed me") instead of forcing
+ * the user to scroll through every event row. */
+.al-unique-block {
+  margin: 12px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev-2);
+  overflow: hidden;
+}
+.al-unique-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.al-unique-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+.al-unique-row {
+  display: grid;
+  grid-template-columns: 1fr auto 24px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.al-unique-row:last-child { border-bottom: 0; }
+.al-unique-row.clickable { cursor: pointer; transition: background 100ms var(--ease); }
+.al-unique-row.clickable:hover { background: rgba(255, 255, 255, 0.04); }
+.al-unique-row .al-name { font-weight: 500; }
+.al-unique-row .al-open {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+.al-unique-row .al-open:hover { color: var(--accent); }
+
+/* Older details-style activity log rules (kept until a future cleanup) */
+.al-event {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+}
+.al-event[open] { border-color: rgba(124, 140, 255, 0.35); }
+.al-event.al-empty { opacity: 0.55; }
+.al-event summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.al-event summary::-webkit-details-marker { display: none; }
+.al-event summary::before {
+  content: "▸";
+  color: var(--muted);
+  font-size: 10px;
+  width: 10px;
+  flex-shrink: 0;
+  transition: transform 100ms var(--ease);
+}
+.al-event[open] summary::before { transform: rotate(90deg); }
+.al-event.al-empty summary::before { color: transparent; }
+.al-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--text);
+  flex-shrink: 0;
+  min-width: 145px;
+}
+.al-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.al-counts {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.al-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  white-space: nowrap;
+}
+.al-pill strong { font-weight: 700; }
+.al-pill.al-good  { color: var(--good); border-color: rgba(111, 199, 176, 0.35); background: rgba(111, 199, 176, 0.08); }
+.al-pill.al-bad   { color: var(--bad);  border-color: rgba(224, 120, 138, 0.35); background: rgba(224, 120, 138, 0.08); }
+.al-pill.al-info  { color: var(--accent); border-color: rgba(124, 140, 255, 0.35); background: rgba(124, 140, 255, 0.08); }
+.al-pill.al-muted { color: var(--muted); }
+.al-body { padding: 0 12px 12px 12px; border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.al-block {}
+.al-block-title { font-size: 12px; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.al-good-block .al-block-title  { color: var(--good); }
+.al-bad-block .al-block-title   { color: var(--bad); }
+.al-info-block .al-block-title  { color: var(--accent); }
+.al-muted-block .al-block-title { color: var(--muted); }
+.al-block .al-count { color: var(--muted); font-weight: 400; font-size: 11px; }
+.al-names { display: flex; flex-wrap: wrap; gap: 4px; }
+.al-name {
+  display: inline-block;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 100ms var(--ease), border-color 100ms var(--ease);
+}
+.al-name:hover { background: var(--accent-soft); border-color: var(--accent); }
+.al-row .al-open { margin-left: auto; }
+.al-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: transparent;
+  text-decoration: none;
+  font-size: 13px;
+  flex-shrink: 0;
+  transition: all 100ms var(--ease);
+}
+.al-open:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+.diff-name { display: inline-flex; align-items: center; gap: 4px; }
+.diff-link {
+  font-size: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  margin-left: 2px;
+}
+.diff-link:hover { color: var(--accent); }
+
+.open-link {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none !important;
+  margin-right: 4px;
+}
+
+/* Clickable past-alias links inside the rename banner of the account modal. */
+.alias-link {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px dashed currentColor;
+}
+.alias-link:hover { color: var(--accent-hover); border-bottom-style: solid; }
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg-elev-2);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  gap: 10px;
+  border-left: 3px solid transparent;
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), border-color 120ms var(--ease), background 120ms var(--ease);
+}
+/* ── Observatory ledger — Lists rows read as a quiet data table ─────────────
+   Flat hairline rows instead of stacked cards, handles + durations in mono
+   tabular-nums so they scan as columns, and the state tints recoloured onto
+   the two-signal palette (sage = back to mutual, indigo = pending request). */
+.list-row {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--hair);
+  padding: 9px 10px;
+  /* Don't lay out / paint rows far off-screen — keeps multi-thousand-row
+     lists at 60fps while preserving find-in-page. */
+  content-visibility: auto;
+  contain-intrinsic-size: 0 44px;
+}
+.list-row:hover { background: var(--surface-1); transform: none; box-shadow: none; }
+.list-row .username {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.list-row .timing {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border-color: var(--hair);
+  color: var(--ink-3);
+}
+.list-row.is-came-back { background: var(--sage-dim); opacity: 0.75; }
+.list-row.is-came-back:hover { background: rgba(111, 199, 176, 0.16); opacity: 1; }
+.list-row.is-came-back .username { color: var(--sage); }
+.list-row.is-requesting-back { background: var(--indigo-dim); border-left: 2px solid var(--indigo); }
+.list-row.is-requesting-back:hover { background: rgba(124, 140, 255, 0.16); }
+.list-row.is-requesting-back .username { color: var(--indigo); }
+
+/* "Already unfollowed ✓" rows on bucket lists (e.g. ✦ Want to remove).
+ * Action is done — the row is informational. Transparent red tint
+ * + dimmed opacity to push them to the visual background. Floated
+ * to the bottom of the list (below requesting-back) so the user
+ * focuses on entries that still need action. */
+.list-row.is-already-unfollowed {
+  background: rgba(224, 120, 138, 0.08);
+  border-left: 3px solid rgba(224, 120, 138, 0.45);
+  opacity: 0.6;
+}
+.list-row.is-already-unfollowed:hover {
+  background: rgba(224, 120, 138, 0.15);
+  opacity: 1;
+}
+.list-row.is-already-unfollowed .username {
+  color: var(--danger);
+}
+.list-section.came-back-section {
+  margin-top: 14px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: rgba(111, 199, 176, 0.7);
+  letter-spacing: 0.02em;
+  border-top: 1px solid rgba(111, 199, 176, 0.15);
+}
+.list-row .badges { display: flex; gap: 4px; flex-shrink: 0; font-size: 13px; }
+.list-row .username { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.005em; }
+
+/* Per-relationship color stripe */
+.list-row[data-rel="good"]    { border-left-color: var(--good); }
+.list-row[data-rel="warn"]    { border-left-color: var(--warn); }
+.list-row[data-rel="info"]    { border-left-color: var(--accent); }
+.list-row[data-rel="action"]  { border-left-color: var(--bad); }
+.list-row[data-rel="pending"] { border-left-color: var(--violet); }
+.list-row[data-rel="stopped"] { border-left-color: var(--muted); }
+.list-row[data-rel="muted"]   { border-left-color: var(--border); }
+
+/* not_following_you_back: everyone has the same relationship state, so the
+   left stripe doesn't differentiate. Replace it with a full outline coloured
+   by privacy — instantly tells you which one-way follows are public-and-might-
+   reciprocate vs private-and-probably-won't. */
+.list-output[data-list-kind="not_following_you_back"] .list-row {
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+}
+/* In this list the colors signal action priority, not privacy itself:
+   private accounts not following back is expected (yellow / warn), but
+   a public account that hasn't followed back is the one worth acting on
+   (red / bad — they could trivially reciprocate but didn't). */
+.list-output[data-list-kind="not_following_you_back"] .list-row[data-privacy="likely_private"] {
+  border-color: rgba(232, 162, 76, 0.55);
+}
+.list-output[data-list-kind="not_following_you_back"] .list-row[data-privacy="likely_public"] {
+  border-color: rgba(224, 120, 138, 0.55);
+}
+.list-output[data-list-kind="not_following_you_back"] .list-row[data-privacy="unknown"] {
+  border-color: var(--border);
+}
+
+/* ---------- multi-select mode ---------- */
+.list-row .row-check {
+  width: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: width 140ms var(--ease), margin-right 140ms var(--ease);
+  margin-right: 0;
+}
+.list-output.select-mode .list-row .row-check {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  display: inline-block;
+  position: relative;
+}
+.list-output.select-mode .list-row[aria-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent) inset;
+}
+.list-output.select-mode .list-row[aria-selected="true"] .row-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.list-output.select-mode .list-row[aria-selected="true"] .row-check::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* While in select mode, taps shouldn't trigger the modal — disable
+   the open-link and tag buttons so clicks fall through to row select. */
+.list-output.select-mode .row-tag,
+.list-output.select-mode .row-open {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* ---------- bulk action bar ---------- */
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+  position: sticky;
+  bottom: env(safe-area-inset-bottom, 8px);
+  z-index: 4;
+}
+.bulk-toolbar .bulk-count { font-weight: 600; margin-right: 6px; font-size: 13px; }
+.bulk-toolbar .bulk-btn {
+  appearance: none;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 100ms var(--ease), border-color 100ms var(--ease);
+}
+.bulk-toolbar .bulk-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.bulk-toolbar .bulk-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.bulk-toolbar .bulk-cancel { margin-left: auto; color: var(--muted); }
+
+/* ---------- privacy filter chips on Lists view ---------- */
+.filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.filter-chips .filter-label {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.filter-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 100ms var(--ease);
+}
+.filter-chip:hover { border-color: var(--accent); color: var(--text); }
+.filter-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.filter-chip:not(.active) { opacity: 0.55; text-decoration: line-through; }
+.filter-chip .filter-count {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  background: var(--bg-elev);
+  border-radius: 999px;
+  min-width: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.filter-chip.active .filter-count {
+  background: rgba(124, 140, 255, 0.20);
+  color: var(--indigo);
+}
+.filter-chip-clear {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px 8px;
+}
+.filter-chip-clear:hover { color: var(--accent); }
+
+/* ---------- list-kind picker (replaces the dropdown) ---------- */
+.list-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.list-description {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+}
+.kind-group { display: flex; flex-direction: column; gap: 6px; }
+.kind-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.kind-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kind-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 100ms var(--ease);
+}
+.kind-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.kind-pill.active {
+  background: var(--indigo-dim);
+  border-color: var(--indigo);
+  color: var(--ink);
+}
+
+/* Recent lookups strip — sits below the Lookup card's result block.
+   Stays out of the way until the user has done at least one lookup. */
+.recent-lookups {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.recent-lookups-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+.recent-lookups-clear {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+.recent-lookups-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recent-lookup-chip {
+  appearance: none;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 100ms var(--ease), color 100ms var(--ease), background 100ms var(--ease);
+}
+.recent-lookup-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+/* Activity analytics — funnel + reciprocity grid above the activity log. */
+.activity-stats {
+  margin-top: 8px;
+}
+.activity-stats .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.stats-card {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stats-card-wide {
+  grid-column: 1 / -1;
+}
+.stats-card-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.stats-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats-row strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.stats-row-emph {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.stats-pct {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  margin-left: 4px;
+}
+.stats-good { color: var(--good); }
+.stats-bad { color: var(--bad); }
+.stats-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin-top: 6px;
+  height: 110px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.spark-col {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 28px;
+}
+.spark-bar {
+  width: 18px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+  transition: opacity 100ms var(--ease);
+}
+.spark-col:hover .spark-bar { opacity: 0.7; }
+.spark-label {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.kind-pill .kind-count {
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bg-elev);
+  color: var(--muted);
+  padding: 1px 7px;
+  border-radius: 999px;
+  min-width: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.kind-pill.active .kind-count {
+  background: rgba(124, 140, 255, 0.20);
+  color: var(--indigo);
+}
+/* Intersection-active pill: dashed violet outline + ∩ glyph badge so it
+   reads visually as "combined with the primary list" rather than primary
+   itself. Coexists with .active (rare — primary can't also be intersected
+   per the click logic — but the styles compose correctly if it ever does). */
+.kind-pill.intersect {
+  border-color: var(--violet);
+  border-style: dashed;
+  background: rgba(124, 140, 255, 0.10);
+  color: var(--violet);
+  position: relative;
+  padding-right: 22px;
+}
+.kind-pill.intersect::after {
+  content: "∩";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--violet);
+}
+.kind-pill.intersect .kind-count {
+  background: rgba(124, 140, 255, 0.20);
+  color: var(--violet);
+}
+
+/* Exclude mode (alt+click on desktop, second long-press on touch) — the
+   complement of .intersect: rows in the primary list whose username also
+   appears in this pill's list are SUBTRACTED from the view. Renders red
+   dashed with a − suffix so it reads as "minus this list" visually. */
+.kind-pill.exclude {
+  border-color: var(--bad);
+  border-style: dashed;
+  background: rgba(224, 120, 138, 0.10);
+  color: var(--bad);
+  position: relative;
+  padding-right: 22px;
+}
+.kind-pill.exclude::after {
+  content: "−";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bad);
+}
+.kind-pill.exclude .kind-count {
+  background: rgba(224, 120, 138, 0.20);
+  color: var(--bad);
+}
+
+/* ---------- collapsed scan / import details ---------- */
+.scan-details {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  overflow: hidden;
+}
+.scan-details summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  list-style: none;
+}
+.scan-details summary::-webkit-details-marker { display: none; }
+.scan-details summary::before {
+  content: "▸ ";
+  display: inline-block;
+  margin-right: 4px;
+  transition: transform 100ms var(--ease);
+  color: var(--muted);
+}
+.scan-details[open] summary::before { content: "▾ "; }
+.scan-detail-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px 12px 16px;
+  border-top: 1px solid var(--border);
+  /* Hide the scrollbar visually — looks ugly mid-page on desktop and iOS
+     already hides it natively. The container is still scrollable via
+     wheel/touch/trackpad. A soft fade at the bottom hints at more content
+     when the list is taller than max-height. */
+  scrollbar-width: none;            /* Firefox */
+  -ms-overflow-style: none;          /* old IE / Edge */
+  -webkit-mask-image: linear-gradient(to bottom, black 90%, transparent);
+          mask-image: linear-gradient(to bottom, black 90%, transparent);
+}
+.scan-detail-list::-webkit-scrollbar { display: none; }
+/* Drop the fade once the user has scrolled to the bottom OR when content
+   doesn't overflow — both cases mean there's nothing below to hint at. */
+.scan-detail-list:not(.has-overflow),
+.scan-detail-list.scrolled-end {
+  -webkit-mask-image: none;
+          mask-image: none;
+}
+.scan-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+.scan-item.ok    { color: var(--good); }
+.scan-item.err   { color: var(--bad); }
+.scan-item.muted { color: var(--muted); }
+.scan-item .scan-verb {
+  display: inline-block;
+  min-width: 28px;
+  font-weight: 700;
+  text-align: center;
+}
+.scan-item code {
+  font-size: 11px;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Reset-snapshots button — same shape as ghost-btn but flagged red so
+   it's hard to misclick. */
+.ghost-btn.danger {
+  border-color: rgba(224, 120, 138, 0.4);
+  color: var(--bad);
+}
+.ghost-btn.danger:hover {
+  border-color: var(--bad);
+  background: rgba(224, 120, 138, 0.08);
+}
+
+/* Audit log inside the Imports card — collapsible, same slim-scrollbar
+   pattern as the per-file scan details. Each row is one audit entry:
+   timestamp · op · target · key=val details. */
+.audit-details summary {
+  cursor: pointer;
+  padding: 6px 0;
+  user-select: none;
+}
+.audit-details summary::-webkit-details-marker { display: none; }
+.audit-details summary::before { content: "▸ "; opacity: 0.7; }
+.audit-details[open] summary::before { content: "▾ "; }
+.audit-log {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px 12px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.audit-log::-webkit-scrollbar { width: 6px; }
+.audit-log::-webkit-scrollbar-thumb {
+  background: rgba(124, 140, 255, 0.4);
+  border-radius: 3px;
+}
+.audit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 0;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.audit-row.err .audit-op { color: var(--bad); }
+.audit-row .audit-op { font-weight: 600; min-width: 110px; }
+.audit-row .audit-target {
+  font-size: 11px;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+.audit-row .audit-det { flex: 1 1 100%; padding-left: 118px; }
+
+/* ---------- select-mode toggle in toolbar ---------- */
+.select-toggle {
+  appearance: none;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 100ms var(--ease);
+}
+.select-toggle:hover { border-color: var(--accent); color: var(--text); }
+.select-toggle.active { background: var(--indigo-dim); border-color: var(--indigo); color: var(--ink); }
+
+textarea {
+  width: 100%;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  resize: vertical;
+  margin-bottom: 12px;
+  /* Compact paste boxes: even with many lines, the area stays
+     small (~2 names visible) and scrolls invisibly. The fade mask
+     hints there's more content below. resize: vertical above lets
+     the user grow it manually if they prefer. */
+}
+textarea#lookup-input,
+textarea#queue-input {
+  height: 58px !important;
+  max-height: 58px !important;
+  min-height: 58px !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 12px), transparent 100%);
+}
+textarea#lookup-input::-webkit-scrollbar,
+textarea#queue-input::-webkit-scrollbar { display: none; }
+
+/* Follow queue: keep the existing 240px height cap from .result-list,
+   but hide the visible scrollbar. Wheel/trackpad still scrolls. */
+#queue-list.result-list {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#queue-list.result-list::-webkit-scrollbar { display: none; }
+
+/* Re-check result panel: shows up between the queue header and the
+   list when the user clicks "↻ Re-check". Visually distinct (border,
+   muted background) so it doesn't blur into the queue itself. */
+.card-header-actions { display: flex; gap: 6px; align-items: center; }
+.queue-recheck-result {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2, rgba(255,255,255,0.03));
+  font-size: 13px;
+}
+.queue-recheck-result .recheck-summary { margin-bottom: 8px; }
+.queue-recheck-result .recheck-group { margin: 8px 0; }
+.queue-recheck-result .recheck-group strong { color: var(--text); }
+.queue-recheck-result .recheck-good   strong { color: var(--good); }
+.queue-recheck-result .recheck-info   strong { color: var(--accent); }
+.queue-recheck-result .recheck-group .diff-name {
+  display: inline-block;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin: 2px 2px 0 0;
+  font-size: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.queue-recheck-result .recheck-history {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.queue-recheck-result .recheck-history > summary { cursor: pointer; padding: 2px 0; }
+.queue-recheck-result .recheck-history-body { margin-top: 6px; }
+.queue-recheck-result .recheck-history-body > div { padding: 2px 0; font-size: 12px; }
+.queue-recheck-result .recheck-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row-tags { display: flex; gap: 4px; flex-shrink: 0; }
+.row-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: transparent;
+  text-decoration: none;
+  flex-shrink: 0;
+  font-size: 14px;
+  transition: color 100ms var(--ease), border-color 100ms var(--ease), background 100ms var(--ease);
+}
+.row-open:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.row-open:active { transform: scale(0.95); }
+.row-tag {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 100ms var(--ease);
+  padding: 0;
+}
+.row-tag:hover { border-color: var(--accent); color: var(--text); }
+.row-tag.on { background: var(--indigo-dim); border-color: var(--indigo); color: var(--indigo); }
+.row-tag[data-row-flag="favorite"].on { background: var(--amber-dim); border-color: rgba(232, 162, 76, 0.4); color: var(--amber); }
+.row-tag[data-row-flag="want_remove"].on { background: rgba(224, 120, 138, 0.14); border-color: var(--danger); color: var(--danger); }
+.row-tag[data-row-flag="watchlist"].on { background: var(--indigo-dim); border-color: var(--indigo); color: var(--indigo); }
+.row-tag[data-row-flag="disabled"].on { background: var(--surface-3); border-color: var(--hair-2); color: var(--ink-3); }
+.result-list .item.clickable-name {
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.result-list .item.clickable-name:hover { background: var(--border); }
+.status-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+}
+.status-pill.status-good   { color: var(--good); border-color: rgba(111, 199, 176, 0.4); background: rgba(111, 199, 176, 0.08); }
+.status-pill.status-warn   { color: var(--warn); border-color: rgba(232, 162, 76, 0.4); background: rgba(232, 162, 76, 0.08); }
+.status-pill.status-info   { color: var(--accent); border-color: rgba(124, 140, 255, 0.4); background: rgba(124, 140, 255, 0.08); }
+.status-pill.status-muted  { color: var(--muted); }
+
+.bulk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bulk-row .clickable-name { flex: 1; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bulk-row .clickable-name:hover { color: var(--accent); }
+.bulk-row .bulk-name-link {
+  flex: 1;
+  color: var(--accent);
+  text-decoration: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bulk-row .bulk-name-link:hover { text-decoration: underline; }
+.ig-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+.ig-link:hover {
+  color: var(--text);
+  background: var(--bg-elev);
+  border-color: var(--accent);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.card-header h2 { margin: 0; }
+/* Card-header filter inputs (Activity log's username filter) share the
+   row with the h2 at desktop widths and drop to their own full-width
+   row on phones instead of squeezing the heading. */
+.card-header .list-search { flex: 1 1 180px; max-width: 240px; }
+@media (max-width: 640px) {
+  .card-header .list-search { flex-basis: 100%; max-width: none; }
+}
+.count-pill {
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.ghost-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ghost-btn.small { padding: 2px 10px; font-size: 16px; line-height: 1; }
+.ghost-btn:hover { color: var(--text); border-color: var(--accent); }
+.ghost-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ghost-btn:disabled:hover { color: var(--muted); border-color: var(--border); }
+
+/* Check view: primary action + Clear button laid out side by side so the
+   Clear sits flush next to "Look up" / "Add to queue" rather than stacking
+   under the textarea on its own line. */
+.check-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+.check-actions .primary { width: auto; }
+.queue-item .bulk-name-link {
+  font-size: 15px;
+  padding: 4px 0;
+}
+
+#filter-result { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.result-section h3 { font-size: 14px; margin: 0 0 8px 0; }
+.result-list { background: var(--bg-elev-2); border-radius: 8px; padding: 8px; max-height: 240px; overflow-y: auto; }
+.result-list .item { padding: 6px 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+
+/* Imports card was rendering hundreds of rows inline and dwarfing the
+   rest of Home. Wrap in a fixed-height scroller so the card stays
+   compact — the user wheels through history without having to scroll
+   the whole page past it. */
+.snapshot-list-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.15);
+}
+.snapshot-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.snapshot-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--bg-elev-2);
+  border-radius: 8px;
+  font-size: 14px;
+  gap: 8px;
+}
+.snapshot-list .meta { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.snapshot-list .label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snapshot-list .ts { font-size: 12px; color: var(--muted); }
+.snapshot-list .delete-btn {
+  background: transparent;
+  color: var(--bad);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal[hidden] { display: none; }
+[hidden] { display: none !important; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.6); }
+
+/* ── Observatory dossier — the account overlay is a side-peek on desktop
+   (slides in from the right; the list underneath stays put) and a
+   bottom sheet on phones. One surface, two presentations. ─────────── */
+#account-modal { justify-content: flex-end; align-items: stretch; padding: 0; }
+#account-modal .modal-backdrop {
+  background: rgba(11, 13, 18, 0.45);
+  animation: dossier-fade-in 340ms var(--ease);
+}
+#account-modal .modal-body {
+  max-width: 520px;
+  height: 100%;
+  max-height: 100vh;
+  border-radius: 0;
+  border: 0;
+  border-left: 1px solid var(--hair-2);
+  background: var(--surface-1);
+  box-shadow: -28px 0 60px -44px rgba(0, 0, 0, 0.9);
+  animation: dossier-peek-in 340ms var(--ease);
+}
+#account-modal.closing .modal-body { animation: dossier-peek-out 170ms var(--ease) forwards; }
+#account-modal.closing .modal-backdrop { animation: dossier-fade-out 170ms var(--ease) forwards; }
+@keyframes dossier-fade-in  { from { opacity: 0; } }
+@keyframes dossier-fade-out { to   { opacity: 0; } }
+@keyframes dossier-peek-in  { from { transform: translateX(44px); opacity: 0; } }
+@keyframes dossier-peek-out { to   { transform: translateX(44px); opacity: 0; } }
+@media (max-width: 720px) {
+  #account-modal { align-items: flex-end; }
+  #account-modal .modal-body {
+    max-width: none;
+    width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-left: 0;
+    border-top: 1px solid var(--hair-2);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    animation: dossier-sheet-in 340ms var(--ease);
+  }
+  #account-modal.closing .modal-body { animation: dossier-sheet-out 170ms var(--ease) forwards; }
+}
+@keyframes dossier-sheet-in  { from { transform: translateY(48px); opacity: 0; } }
+@keyframes dossier-sheet-out { to   { transform: translateY(48px); opacity: 0; } }
+.modal-body {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.modal-close {
+  position: absolute;
+  top: 8px; right: 12px;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 520px;
+}
+.bulk-note-card .bulk-note-title { margin: 0 0 4px 0; font-size: 16px; }
+.bulk-note-card .bulk-note-targets {
+  margin-bottom: 10px;
+  word-break: break-word;
+}
+.bulk-note-card #bulk-note-text {
+  width: 100%;
+  min-height: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.bulk-note-card .bulk-note-mode {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bulk-note-card .bulk-note-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.account-detail h3 { margin: 0 0 4px 0; font-size: 18px; }
+.journey-block { margin: 14px 0; }
+.journey-block:empty { display: none; }
+.journey-h {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.journey-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.journey-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+}
+.journey-step:last-child { border-bottom: 0; }
+.journey-more {
+  margin-top: 4px;
+  font-style: italic;
+}
+.account-note-block {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+}
+.account-note-h {
+  margin: 0 0 8px 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-note-input {
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 120ms var(--ease);
+}
+.account-note-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.account-note-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.account-note-save {
+  padding: 6px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 120ms var(--ease), transform 80ms var(--ease);
+}
+.account-note-save:hover { opacity: 0.9; }
+.account-note-save:active { transform: translateY(1px); }
+.account-note-save:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.account-note-status {
+  font-size: 12px;
+  color: var(--muted, #888);
+}
+.card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 80ms var(--ease), border-color 120ms var(--ease);
+}
+.card-link:hover { border-color: var(--accent); transform: translateY(-1px); }
+.card-link:active { transform: translateY(0); }
+.notes-card-head {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  margin: -2px 0 4px;
+}
+.notes-card-head:hover h2 { color: var(--accent); }
+.notes-users {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  /* Show ~5 rows then scroll. The bottom edge fades out so the cap
+     reads as "more below" rather than a hard truncation. We use a
+     custom slim scrollbar (Firefox: scrollbar-width thin, accent
+     color; WebKit: 6px with rounded thumb in the accent color)
+     instead of the OS default — keeps the home page visually
+     consistent and out of the way. */
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+  /* When the list is short enough that no scroll is needed, the mask
+     would still fade the last row. paint-only when overflowing —
+     achieved by skipping the mask if the element fits its content.
+     Since CSS can't easily test that, we simply pad bottom so the
+     fade lands beyond the last row when the list is short. */
+  padding-bottom: 8px;
+}
+.notes-users::-webkit-scrollbar { width: 6px; }
+.notes-users::-webkit-scrollbar-track { background: transparent; }
+.notes-users::-webkit-scrollbar-thumb {
+  background: rgba(124, 140, 255, 0.4);
+  border-radius: 3px;
+}
+.notes-users::-webkit-scrollbar-thumb:hover {
+  background: rgba(124, 140, 255, 0.7);
+}
+
+.notes-user {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2, rgba(255,255,255,0.03));
+  text-decoration: none;
+  color: var(--text);
+  font-size: 13px;
+  transition: border-color 120ms var(--ease), background 120ms var(--ease);
+}
+.notes-user:hover { border-color: var(--accent); background: var(--bg-elev); }
+.notes-user > span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.card-link h2 .count {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  padding: 1px 8px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.note-tag {
+  font-size: 11px;
+  color: var(--muted, #888);
+  background: var(--bg-elev-2, rgba(255,255,255,0.04));
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.dossier-id { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; min-width: 0; }
+/* One-line relationship status under the ID row — the dossier's headline. */
+.dossier-status {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin: -6px 0 14px;
+  padding: 6px 10px;
+  border: 1px solid var(--hair);
+  border-left: 2px solid var(--ink-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.dossier-status.sage  { color: var(--sage);  border-left-color: var(--sage);  background: var(--sage-dim); border-color: transparent; }
+.dossier-status.amber { color: var(--amber); border-left-color: var(--amber); background: var(--amber-dim); border-color: transparent; }
+/* "Who moved first" verdict above the journey timeline. */
+.first-mover {
+  margin: 14px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  border-left: 2px solid var(--ink-3);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.first-mover.sage { border-left-color: var(--sage); color: var(--sage); }
+.dossier-id-txt { min-width: 0; }
+.dossier-id h3 { margin: 0 0 2px; font-family: var(--mono); font-size: 16px; font-weight: 500; color: var(--ink); word-break: break-all; }
+.dossier-id .url { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warn-banner {
+  background: rgba(232, 162, 76, 0.12);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.warn-banner.info-banner {
+  background: rgba(124, 140, 255, 0.10);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.warn-banner.info-banner strong { color: var(--text); }
+.account-detail .url { font-size: 13px; color: var(--muted); word-break: break-all; }
+
+/* Observation block — live IG profile facts captured by the extension */
+.obs-block {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.obs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.obs-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.obs-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.obs-check { color: var(--accent); font-weight: 700; }
+.obs-counts { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+.obs-counts strong { font-variant-numeric: tabular-nums; }
+.obs-bio { font-size: 12px; color: var(--muted); line-height: 1.4; margin: 4px 0; white-space: pre-wrap; }
+.obs-link { font-size: 12px; }
+.obs-link a { color: var(--accent); }
+.obs-private { font-size: 12px; color: var(--warn); margin-top: 6px; }
+.obs-button-state { font-size: 12px; color: var(--accent); margin-top: 4px; }
+
+/* Scan-button row — primary "Scan" + secondary "Force re-scan all". */
+.scan-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.scan-row .ghost-btn { flex: 0 1 auto; }
+.account-detail .url a { color: var(--accent); text-decoration: none; }
+.tag-toggles { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+.tag-toggle {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.tag-toggle.active { background: var(--indigo-dim); border-color: var(--indigo); color: var(--ink); }
+.facts { margin: 12px 0; font-size: 14px; }
+.facts .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.facts .row:last-child { border-bottom: 0; }
+.facts .key { color: var(--muted); }
+.history-list { margin-top: 12px; max-height: 240px; overflow-y: auto; font-size: 13px; }
+.history-list .row {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.history-list .row:last-child { border-bottom: 0; }
+.history-list .statuses { color: var(--muted); font-size: 12px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(env(safe-area-inset-bottom, 12px), 24px);
+  transform: translateX(-50%);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  z-index: 200;
+  max-width: 90vw;
+}
+
+/* Calibration banner: top-right, sticky. Shows post-import status
+   so the user knows when the snapshot's data has been fully
+   incorporated into the cached views. Two visual states: pending
+   (amber, with spinner) and done (green, with × close). Z-index
+   above modals so it's never hidden. */
+#calibration-banner {
+  position: fixed;
+  top: max(env(safe-area-inset-top, 12px), 16px);
+  /* Centred top toast. Was anchored to right:16px, which on a wide
+     window floated it into the far corner where it clipped off the
+     screen edge. Centring keeps it near the content column and never
+     lets it overflow the viewport. */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  max-width: min(440px, calc(100vw - 32px));
+}
+#calibration-banner.cal-pending {
+  border-color: rgba(232, 162, 76, 0.40);
+  background: rgba(232, 162, 76, 0.08);
+  color: var(--warn);
+}
+#calibration-banner.cal-done {
+  border-color: rgba(111, 199, 176, 0.40);
+  background: rgba(111, 199, 176, 0.08);
+  color: var(--good);
+}
+/* Degraded: a background warm step has failed >=2 consecutive passes. A
+   PERSISTENT amber (drift/warning) chip — heavier than cal-pending's
+   translucent spinner state so "actively working" and "stuck failing" never
+   look alike. Static bordered "!" glyph (no spinner), no close button (it
+   clears itself once the warm recovers). Slow border pulse draws the eye
+   without implying motion/progress. */
+#calibration-banner.cal-degraded {
+  border-color: rgba(232, 162, 76, 0.60);
+  background: rgba(232, 162, 76, 0.14);
+  color: var(--warn);
+  animation: cal-degraded-pulse 2.4s ease-in-out infinite;
+}
+@keyframes cal-degraded-pulse {
+  0%, 100% { border-color: rgba(232, 162, 76, 0.55); }
+  50%      { border-color: rgba(232, 162, 76, 0.95); }
+}
+#calibration-banner .cal-warn-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+#calibration-banner .cal-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: cal-spin 0.9s linear infinite;
+  flex: 0 0 auto;
+}
+@keyframes cal-spin {
+  to { transform: rotate(360deg); }
+}
+#calibration-banner .cal-text {
+  line-height: 1.3;
+  word-break: break-word;
+}
+/* Warm liveness readout: current step + ticking elapsed. Turns amber when
+   one step runs unusually long, so "working" and "stuck" look different. */
+#calibration-banner .cal-step {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+#calibration-banner .cal-step .cal-long { color: var(--amber); }
+/* Liveness counter on loading cards — see armLoadingElapsed(). */
+.loading-elapsed {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+#calibration-banner .cal-close {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  opacity: 0.8;
+}
+#calibration-banner .cal-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.06);
+}
+@media (max-width: 600px) {
+  #calibration-banner {
+    left: 12px;
+    right: 12px;
+    transform: none;   /* full-width bar on phones; cancel the centring shift */
+    max-width: none;
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Generic centered loading card — used while fetching list / lookup /
+   timeline / activity-log data. Soft elevation so it doesn't look like
+   stuck UI; padded so it's visible at a glance. */
+.loading-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 36px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+/* Tiny "more rows arriving" footer for the chunked list render. */
+.loading-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ----------------------------------------------------------------- */
+/* Phone (portrait) layout: ≤ 480px viewport width.                   */
+/* List rows reflow to a stacked layout so long usernames and the     */
+/* full sub-line stay readable, while keeping all info present (chip, */
+/* open-link, every tag toggle). At wider sizes — phone landscape,    */
+/* tablets, desktop — the original single-line layout is unchanged.   */
+/* ----------------------------------------------------------------- */
+@media (max-width: 480px) {
+  /* Topbar: one tidy line — smaller nowrap brand, compact pill, and the
+     timezone pill (pure chrome) hidden on phones. */
+  .topbar { gap: 8px; }
+  .brand { font-size: 15px; white-space: nowrap; }
+  .tz-pill { display: none; }
+  .snapshot-pill { font-size: 11px; white-space: nowrap; padding: 3px 8px; }
+
+  .list-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 10px 12px;
+    gap: 6px 8px;
+  }
+  .list-row .username-block {
+    flex: 1 1 0;
+    order: 1;
+    min-width: 0;
+  }
+  .list-row .username {
+    white-space: normal;       /* allow long handles to wrap rather than truncate */
+    word-break: break-word;
+    line-height: 1.3;
+    font-size: 15px;
+  }
+  .list-row .username-block .sub {
+    white-space: normal;       /* multi-line sub-line is fine on phone */
+    line-height: 1.45;
+    font-size: 12px;
+  }
+  /* Keep the status chip on the first row, right side. */
+  .list-row .timing {
+    order: 2;
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-size: 11px;
+    max-width: 45%;            /* don't let a long bucket-status push the username off */
+    white-space: normal;       /* allow chip text to wrap if it's a long status */
+    text-align: right;
+  }
+  /* Open-link + tag toggles wrap to a second visual row, right-aligned.
+     Sizing lives in the pointer:coarse touch-target rules at the end of
+     this sheet so this 2-class selector doesn't re-shrink them. */
+  .list-row .row-open {
+    order: 3;
+    margin-left: auto;
+  }
+  .list-row .row-tags {
+    order: 4;
+    flex: 0 1 auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Tighter list-output padding so the rows have more horizontal room. */
+  .list-output { padding: 0; }
+
+  /* Tabs/header — the topbar wraps to 2-3 lines at this width, so it
+     stops being sticky and the tab bar docks to the viewport top instead
+     of overlapping it. Tabs tighten so all six fit at 360px, and a slim
+     scrollbar returns as the overflow affordance on anything narrower. */
+  .topbar { position: static; padding: 10px 12px; }
+  .tabs {
+    gap: 0;
+    top: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--hair-2) transparent;
+  }
+  .tabs::-webkit-scrollbar { display: block; height: 3px; }
+  .tabs::-webkit-scrollbar-track { background: transparent; }
+  .tabs::-webkit-scrollbar-thumb { background: var(--hair-2); border-radius: 2px; }
+  .tabs .tab { padding: 10px 8px; font-size: 13px; }
+  .brand { font-size: 16px; }
+
+  /* Card padding tighter on phone so list cards aren't half-padding. */
+  .card { padding: 14px 12px; }
+}
+
+/* Stealth-mode lock button in the topbar. Click → page goes blank;
+   shift-click → reset the unlock passphrase first. Small + unobtrusive
+   so it doesn't draw attention to itself. */
+.lock-btn {
+  appearance: none;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-left: 8px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text);
+  opacity: 0.6;
+  transition: opacity 100ms var(--ease), border-color 100ms var(--ease);
+}
+.lock-btn:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+/* ── Touch ergonomics (H12/M20) ───────────────────────────────────────
+   Grow tap targets toward the 44px guideline the mobile shell already
+   follows, without changing the mouse/desktop UI. pointer:coarse targets
+   touch devices at any viewport width. Kept at the end of the sheet so
+   these win equal-specificity cascades. */
+@media (pointer: coarse) {
+  .row-tag, .row-open { width: 36px; height: 36px; font-size: 16px; }
+  /* Invisible hit-halo for isolated small controls only — NOT the grouped
+     .row-tag buttons, whose 4-6px gaps would give overlapping halos. */
+  .search-clear::after,
+  .modal-close::after,
+  .lock-btn::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+  /* Only .lock-btn needs a positioning context; .search-clear and
+     .modal-close are already position:absolute — setting relative on
+     them would pull them out of their overlay placement. */
+  .lock-btn { position: relative; }
+  .filter-chip, .chip-btn, .al-chip, .kind-pill { padding: 8px 12px; min-height: 40px; }
+  /* .al-toolbar (sticky, holds .al-chips) grows past 36px with the larger
+     chips, so keep the day headers sticking below it, not under it. */
+  .al-day { top: 48px; }
+  .select-toggle, .ghost-btn, .tag-toggle { padding: 10px 14px; min-height: 40px; }
+  .snapshot-list .delete-btn, .alerts li .open-btn { padding: 10px 12px; min-height: 40px; }
+  /* iOS zooms the page on focus when a form control's font-size is under
+     16px — 16px is the exact no-zoom threshold. Desktop keeps denser type. */
+  textarea,
+  select,
+  input[type="text"],
+  input[type="search"],
+  .list-search,
+  .full-select,
+  .watch-folder-row input[type="text"] { font-size: 16px; }
+}
+
+.change-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0;
+}
+.change-controls select {
+  color: var(--text);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  padding: 8px 12px;
+  min-height: 40px;
+  max-width: 100%;
+}
+.change-controls a { color: var(--accent-hover); margin-left: auto; }
+.change-controls :focus-visible, .al-chip:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+#change-count { color: var(--muted); font-size: 13px; }
+#alerts-list > [hidden], .change-controls[hidden] { display: none; }
+@media (max-width: 540px) {
+  .change-controls select { min-height: 44px; flex: 1 1 auto; }
+  #change-type { flex-basis: 100%; }
+}

@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="/static/stealth.js?v=1"></script>
+  <script src="/static/applock.js?v=1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Social Climber" />
+  <meta name="format-detection" content="telephone=no" />
+  <!-- Use the mobile-specific manifest so the home-screen install
+       binds to /m (start_url + scope), not the desktop SPA at /. -->
+  <link rel="manifest" href="/mobile.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <title>Social Climber</title>
+  <style>
+    /* iOS-dark-mode-style palette and grouped-list aesthetics. The
+       app is designed for "Add to Home Screen" mode: black-translucent
+       status bar, no Safari chrome, tab bar respects bottom safe-
+       area inset. */
+    :root {
+      --bg:           #000000;
+      --grouped-bg:   #1c1c1e;
+      --grouped-bg-2: #2c2c2e;
+      --separator:    rgba(255, 255, 255, 0.10);
+      --text:         #ffffff;
+      --text-2:       #ebebf5;
+      --text-3:       rgba(235, 235, 245, 0.60);
+      --text-4:       rgba(235, 235, 245, 0.30);
+      --tint:         #5e9eff;
+      --tint-soft:    rgba(94, 158, 255, 0.16);
+      --green:        #30d158;
+      --red:          #ff453a;
+      --orange:       #ff9f0a;
+      --yellow:       #ffd60a;
+      --purple:       #bf5af2;
+      --pink:         #ff375f;
+      --safe-top:     env(safe-area-inset-top, 0);
+      --safe-bottom:  env(safe-area-inset-bottom, 0);
+      --tab-h: 50px;
+    }
+    @supports (-webkit-touch-callout: none) {
+      /* iOS-only: disable elastic overscroll on the body itself so
+         the tab bar doesn't pull away from the bottom edge. Pages
+         that need scroll still scroll because each .page is its
+         own scroll container. */
+      html, body { overscroll-behavior-y: none; }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      font-size: 17px;            /* iOS body */
+      line-height: 1.3;
+      -webkit-font-smoothing: antialiased;
+    }
+    body { min-height: 100vh; overflow: hidden; }      /* pages scroll, body doesn't */
+    a { color: var(--tint); text-decoration: none; }
+    input, button, select, textarea { font: inherit; color: inherit; }
+    button { background: none; border: 0; padding: 0; cursor: pointer; }
+
+    /* --- pages: full-screen scroll containers, only one visible at
+       a time. We do a manual SPA so navigation feels app-like
+       (no full reloads, instant tab switches). --- */
+    .page {
+      position: fixed; inset: 0;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--tab-h) + var(--safe-bottom));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: none;
+    }
+    .page.active { display: block; }
+
+    /* --- large title pattern: title scrolls with content, fading
+       into a smaller header as the user scrolls down. iOS hallmark. --- */
+    .nav-bar {
+      position: sticky; top: 0; z-index: 5;
+      padding: 6px 16px 6px;
+      background: rgba(0, 0, 0, 0.78);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--separator);
+      min-height: 44px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .nav-bar .nav-title-inline {
+      font-size: 17px; font-weight: 600;
+      opacity: 0; transition: opacity 180ms ease;
+    }
+    .nav-bar.scrolled .nav-title-inline { opacity: 1; }
+    .nav-bar .nav-btn {
+      color: var(--tint); font-size: 17px;
+      padding: 6px 0;
+    }
+    .large-title {
+      padding: 4px 16px 8px;
+      font-size: 34px; font-weight: 700; letter-spacing: -0.02em;
+      font-family: -apple-system, "SF Pro Display", system-ui, sans-serif;
+    }
+
+    /* --- grouped list (iOS Settings-app pattern) --- */
+    .group-header {
+      text-transform: uppercase; font-size: 13px; font-weight: 400;
+      letter-spacing: 0.02em; color: var(--text-3);
+      padding: 24px 32px 6px;
+    }
+    .group-footer {
+      font-size: 13px; color: var(--text-3);
+      padding: 6px 32px 0;
+      line-height: 1.35;
+    }
+    .group {
+      margin: 0 16px;
+      background: var(--grouped-bg);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 16px;
+      min-height: 44px;
+      position: relative;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+    .row:not(:last-child)::after {
+      content: ""; position: absolute; left: 16px; right: 0; bottom: 0;
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .row.tapping { background: var(--grouped-bg-2); }
+    .row .row-icon {
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 15px;
+      color: var(--text-2);
+    }
+    .row .row-icon svg { width: 16px; height: 16px; display: block; }
+    .row .row-main { flex: 1; min-width: 0; }
+    .row .row-title {
+      font-size: 17px; font-weight: 400; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row .row-sub {
+      font-size: 13px; color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row .row-value {
+      font-size: 17px; color: var(--text-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .row .row-chevron {
+      color: var(--text-4); font-size: 17px;
+      margin-left: -2px;
+    }
+
+    /* --- tab bar at bottom (the iOS UITabBar) --- */
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      height: calc(var(--tab-h) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(0, 0, 0, 0.78);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      border-top: 0.5px solid var(--separator);
+      display: flex;
+    }
+    .tab {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2px; color: var(--text-3);
+      transition: color 120ms ease;
+    }
+    .tab.active { color: var(--tint); }
+    .tab .tab-icon {
+      width: 26px; height: 26px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .tab .tab-icon svg { width: 24px; height: 24px; display: block; }
+    .tab .tab-label { font-size: 10px; font-weight: 500; letter-spacing: 0.01em; }
+
+    /* --- check-username input: iOS-style rounded grey field with
+       leading user icon (signals "check a profile" not "search
+       through your data") and a trailing Paste button so users can
+       copy from the IG app and one-tap fill. --- */
+    .search-wrap { padding: 4px 16px 8px; display: flex; gap: 8px; align-items: stretch; }
+    .search-field {
+      flex: 1;
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--grouped-bg);
+      border-radius: 12px;
+    }
+    .search-field input {
+      flex: 1; min-width: 0;
+      background: transparent; border: 0; outline: none;
+      font-size: 17px; padding: 0;
+      color: var(--text);
+    }
+    .search-field .at-prefix {
+      color: var(--text-3); font-size: 17px;
+      user-select: none; pointer-events: none;
+    }
+    .search-field .search-clear {
+      color: var(--text-3); font-size: 14px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: var(--grouped-bg-2);
+      display: none;
+      align-items: center; justify-content: center;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .search-field.has-value .search-clear { display: inline-flex; }
+    /* Paste button — primary tap target right of the input, blue
+       tint so it reads as "do this" rather than chrome. */
+    .paste-btn {
+      padding: 10px 14px;
+      background: var(--tint-soft);
+      color: var(--tint);
+      border-radius: 12px;
+      font-size: 15px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+      flex-shrink: 0;
+      transition: background-color 120ms ease, opacity 120ms ease;
+    }
+    .paste-btn.tapping { background: rgba(94, 158, 255, 0.28); }
+    .paste-btn:disabled { opacity: 0.45; }
+    .paste-btn svg { width: 14px; height: 14px; }
+    /* Optional "Check" go-button — appears only when the field has
+       text, so on a fresh launch the Paste button is the only call
+       to action. */
+    .check-btn {
+      padding: 10px 14px;
+      background: var(--tint);
+      color: white;
+      border-radius: 12px;
+      font-size: 15px; font-weight: 600;
+      flex-shrink: 0;
+      display: none;
+    }
+    .check-btn.tapping { background: #4a8be0; }
+    .search-field.has-value ~ .check-btn { display: inline-flex; }
+
+    /* --- stat tiles (Activity tab hero) --- */
+    .stats-tile-row {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 8px; padding: 4px 16px 0;
+    }
+    .stats-tile {
+      background: var(--grouped-bg);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+    }
+    .stats-tile-label {
+      font-size: 13px; color: var(--text-3);
+      text-transform: lowercase;
+    }
+    .stats-tile-value {
+      font-size: 22px; font-weight: 600; margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* --- profile detail (slides up over the tab) --- */
+    .modal {
+      position: fixed; inset: 0; z-index: 100;
+      background: var(--bg);
+      transform: translateY(100%);
+      transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+      overflow-y: auto;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal.open { transform: translateY(0); }
+    .modal .modal-handle {
+      width: 36px; height: 5px;
+      background: var(--text-4); border-radius: 3px;
+      margin: 8px auto 4px;
+    }
+    .modal .modal-nav {
+      position: sticky; top: 0; z-index: 5;
+      padding: 10px 16px;
+      background: rgba(0, 0, 0, 0.78);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .modal .modal-nav .nav-btn { color: var(--tint); font-size: 17px; }
+    .modal .modal-nav .nav-title { font-size: 17px; font-weight: 600; }
+
+    .profile-hero {
+      padding: 20px 16px 12px;
+      display: flex; flex-direction: column; align-items: center;
+      text-align: center;
+    }
+    .profile-name {
+      font-size: 22px; font-weight: 600; margin-top: 10px;
+    }
+    .profile-handle {
+      font-size: 15px; color: var(--text-3); margin-top: 2px;
+    }
+    .rel-pill {
+      display: inline-block; margin-top: 12px;
+      padding: 6px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      background: var(--grouped-bg);
+    }
+    .rel-pill.mutual { background: rgba(48, 209, 88, 0.15); color: var(--green); }
+    .rel-pill.following-only { background: rgba(255, 159, 10, 0.15); color: var(--orange); }
+    .rel-pill.follower-only { background: rgba(10, 132, 255, 0.15); color: var(--tint); }
+    .rel-pill.pending { background: rgba(255, 214, 10, 0.15); color: var(--yellow); }
+    .rel-pill.none { color: var(--text-3); }
+
+    .profile-bio {
+      font-size: 14px; color: var(--text-2);
+      padding: 0 24px 12px;
+      text-align: center;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .stat-row {
+      display: flex; justify-content: center; gap: 24px;
+      padding: 0 16px 16px;
+    }
+    .stat-row .stat-item {
+      text-align: center;
+      flex: 0 0 auto;
+    }
+    .stat-row .stat-item-value {
+      font-size: 17px; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-row .stat-item-label {
+      font-size: 13px; color: var(--text-3); margin-top: 1px;
+    }
+
+    /* --- tag pills (in profile detail) --- */
+    .tag-row {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      padding: 0 16px 12px;
+      justify-content: center;
+    }
+    .tag-pill {
+      min-width: 42px; min-height: 42px;
+      padding: 0 10px;
+      border-radius: 21px;
+      background: var(--grouped-bg);
+      font-size: 18px;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .tag-pill.on {
+      background: var(--tint);
+      color: white;
+    }
+
+    .btn-row { padding: 0 16px 16px; display: flex; gap: 8px; }
+    .btn {
+      flex: 1; text-align: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--grouped-bg);
+      color: var(--text);
+      font-size: 15px; font-weight: 500;
+    }
+    .btn.primary { background: var(--tint); color: white; }
+    .btn.tapping { background: var(--grouped-bg-2); }
+    .btn.primary.tapping { background: #0070d8; }
+
+    .empty-state {
+      text-align: center; padding: 60px 24px;
+      color: var(--text-3); font-size: 15px; line-height: 1.5;
+    }
+    .empty-state-icon {
+      width: 44px; height: 44px;
+      margin: 0 auto 14px;
+      opacity: 0.4;
+      color: var(--text-3);
+    }
+    .empty-state-icon svg { width: 100%; height: 100%; }
+    .toast {
+      position: fixed; left: 16px; right: 16px;
+      bottom: calc(var(--tab-h) + var(--safe-bottom) + 12px);
+      background: var(--grouped-bg-2);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      z-index: 200;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 200ms ease, transform 200ms ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: rgba(255, 69, 58, 0.25); }
+    .toast.success { background: rgba(48, 209, 88, 0.25); }
+
+    .skeleton {
+      background: linear-gradient(90deg, var(--grouped-bg) 0%, var(--grouped-bg-2) 50%, var(--grouped-bg) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* hairline alert dot on tab icon */
+    .tab .badge {
+      position: absolute;
+      top: 6px; right: calc(50% - 22px);
+      width: 8px; height: 8px;
+      background: var(--red); border-radius: 50%;
+      display: none;
+    }
+    .tab.has-badge .badge { display: block; }
+    .tab { position: relative; }
+  </style>
+</head>
+<body>
+
+<!-- ====================================================================
+     CHECK TAB — primary action: check a specific username. Renamed
+     from "Search" so it doesn't read like "search my history" — this
+     field is a lookup, not a query.
+==================================================================== -->
+<section class="page active" data-tab="check">
+  <div class="nav-bar" data-scroll-target>
+    <div class="nav-title-inline">Check</div>
+  </div>
+  <div class="large-title">Check</div>
+  <div class="search-wrap">
+    <label class="search-field" id="search-field">
+      <span class="at-prefix" aria-hidden="true">@</span>
+      <input id="search-input" type="text" inputmode="text" placeholder="username or instagram link"
+             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             enterkeyhint="go" />
+      <button type="button" class="search-clear" id="search-clear" aria-label="Clear">×</button>
+    </label>
+    <button type="button" class="paste-btn" id="paste-btn" aria-label="Paste from clipboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6.5" y="4.5" width="11" height="15" rx="2"/>
+        <path d="M9.5 4.5h5a1 1 0 0 1 1 1v1.5h-7V5.5a1 1 0 0 1 1-1Z" fill="currentColor" stroke="none"/>
+      </svg>
+      Paste
+    </button>
+    <button type="button" class="check-btn" id="check-btn">Check</button>
+  </div>
+
+  <!-- Recents -->
+  <div id="recents-section">
+    <div class="group-header">Recent</div>
+    <div class="group" id="recents-list"></div>
+  </div>
+  <div id="recents-empty" class="empty-state" hidden>
+    <div class="empty-state-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="6.5"/>
+        <line x1="15.7" y1="15.7" x2="20" y2="20"/>
+      </svg>
+    </div>
+    Tap <strong>Paste</strong> to drop a username from your clipboard,<br>or type one above to check them.<br>Recent lookups show up here.
+  </div>
+</section>
+
+<!-- ====================================================================
+     ACTIVITY TAB — alerts + latest snapshot summary.
+==================================================================== -->
+<section class="page" data-tab="activity">
+  <div class="nav-bar" data-scroll-target>
+    <div class="nav-title-inline">Activity</div>
+  </div>
+  <div class="large-title">Activity</div>
+
+  <div class="stats-tile-row">
+    <div class="stats-tile">
+      <div class="stats-tile-label">followers</div>
+      <div class="stats-tile-value" id="stat-followers">—</div>
+    </div>
+    <div class="stats-tile">
+      <div class="stats-tile-label">following</div>
+      <div class="stats-tile-value" id="stat-following">—</div>
+    </div>
+    <div class="stats-tile">
+      <div class="stats-tile-label">mutuals</div>
+      <div class="stats-tile-value" id="stat-mutuals">—</div>
+    </div>
+  </div>
+
+  <div id="alerts-section">
+    <div class="group-header" id="alerts-header">Alerts</div>
+    <div class="group" id="alerts-list"></div>
+  </div>
+
+  <div id="incoming-section" hidden>
+    <div class="group-header">Currently requesting you</div>
+    <div class="group" id="incoming-list"></div>
+  </div>
+
+  <div id="activity-empty" class="empty-state" hidden>
+    <div class="empty-state-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5c-3 0-5.4 2.4-5.4 5.4v3.4c0 .9-.3 1.7-.9 2.4l-1.1 1.4c-.4.5 0 1.3.6 1.3h13.6c.6 0 1-.8.6-1.3l-1.1-1.4c-.6-.7-.9-1.5-.9-2.4V8.9C17.4 5.9 15 3.5 12 3.5z"/>
+        <path d="M10 20a2 2 0 0 0 4 0"/>
+      </svg>
+    </div>
+    No new activity to surface.
+  </div>
+</section>
+
+<!-- ====================================================================
+     LISTS TAB — saved tags + key lists, navigable.
+==================================================================== -->
+<section class="page" data-tab="lists">
+  <div class="nav-bar" data-scroll-target>
+    <div class="nav-title-inline">Lists</div>
+  </div>
+  <div class="large-title">Lists</div>
+
+  <div class="group-header">Tags</div>
+  <div class="group" id="tag-buckets"></div>
+
+  <div class="group-header">People</div>
+  <div class="group" id="people-lists"></div>
+  <div class="group-footer">
+    Full filtering, sorting, and export — open the
+    <a href="/" target="_blank" rel="noopener">desktop view</a>.
+  </div>
+  <div class="group-footer" style="margin-top:18px;">
+    <a href="#" id="open-debug" style="font-size:13px;">Show debug log →</a>
+  </div>
+</section>
+
+<!-- ====================================================================
+     TAB BAR
+==================================================================== -->
+<nav class="tab-bar">
+  <!-- SF-Symbols-style stroke icons: consistent 1.7px stroke, rounded
+       line joins, no fills. Inheriting fill/stroke from the .tab
+       color so active-state tint swap works without code changes. -->
+  <button type="button" class="tab active" data-go="check">
+    <div class="tab-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5"/>
+        <line x1="15.7" y1="15.7" x2="20" y2="20"/>
+      </svg>
+    </div>
+    <div class="tab-label">Check</div>
+  </button>
+  <button type="button" class="tab" data-go="activity">
+    <span class="badge"></span>
+    <div class="tab-icon">
+      <!-- Bell instead of bolt — rounder, less spiky, the standard
+           iOS metaphor for "activity / notifications". -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3.5c-3 0-5.4 2.4-5.4 5.4v3.4c0 .9-.3 1.7-.9 2.4l-1.1 1.4c-.4.5 0 1.3.6 1.3h13.6c.6 0 1-.8.6-1.3l-1.1-1.4c-.6-.7-.9-1.5-.9-2.4V8.9C17.4 5.9 15 3.5 12 3.5z"/>
+        <path d="M10 20a2 2 0 0 0 4 0"/>
+      </svg>
+    </div>
+    <div class="tab-label">Activity</div>
+  </button>
+  <button type="button" class="tab" data-go="lists">
+    <div class="tab-icon">
+      <!-- list.bullet: three horizontal lines with dots on the left,
+           SF Symbols style. -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="5" cy="7" r="0.9" fill="currentColor" stroke="none"/>
+        <circle cx="5" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+        <circle cx="5" cy="17" r="0.9" fill="currentColor" stroke="none"/>
+        <line x1="9" y1="7" x2="20" y2="7"/>
+        <line x1="9" y1="12" x2="20" y2="12"/>
+        <line x1="9" y1="17" x2="20" y2="17"/>
+      </svg>
+    </div>
+    <div class="tab-label">Lists</div>
+  </button>
+</nav>
+
+<!-- ====================================================================
+     PROFILE DETAIL MODAL — slides up on row tap
+==================================================================== -->
+<div class="modal" id="profile-modal" aria-hidden="true">
+  <div class="modal-handle"></div>
+  <div class="modal-nav">
+    <button type="button" class="nav-btn" id="modal-close">Done</button>
+    <div class="nav-title" id="modal-title"></div>
+    <button type="button" class="nav-btn" id="modal-refresh" aria-label="Refresh">↻</button>
+  </div>
+
+  <div class="profile-hero">
+    <div class="profile-name" id="modal-display-name"></div>
+    <div class="profile-handle" id="modal-handle"></div>
+    <span class="rel-pill" id="modal-rel"></span>
+  </div>
+  <div class="profile-bio" id="modal-bio"></div>
+  <div class="stat-row" id="modal-stat-row"></div>
+
+  <div class="group-header">Tags</div>
+  <div class="tag-row" id="modal-tags"></div>
+
+  <div class="group-header" id="modal-lines-header">Timeline</div>
+  <div class="group" id="modal-lines"></div>
+
+  <div class="btn-row">
+    <a class="btn" id="modal-instagram" target="_blank" rel="noopener">↗ Instagram</a>
+    <a class="btn" id="modal-fullview" target="_blank" rel="noopener">↗ Full view</a>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ====================================================================
+     DEBUG LOG MODAL — surfaces clipboard errors, fetch failures,
+     warnings. Accessible from the Lists tab footer.
+==================================================================== -->
+<div class="modal" id="debug-modal" aria-hidden="true">
+  <div class="modal-handle"></div>
+  <div class="modal-nav">
+    <button type="button" class="nav-btn" id="debug-close">Done</button>
+    <div class="nav-title">Debug log</div>
+    <button type="button" class="nav-btn" id="debug-clear">Clear</button>
+  </div>
+  <div class="group-header" id="debug-env-header">Environment</div>
+  <div class="group" id="debug-env"></div>
+  <div class="group-header">Events <span id="debug-count" style="color:var(--text-3);font-size:12px"></span></div>
+  <div class="group" id="debug-log" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   debug log — in-memory ring buffer surfaced via a modal so the
+   user can see exactly what's going wrong on their phone. Hooks
+   into console.{log,warn,error}, window.onerror, unhandled
+   promise rejections, and any fetch we make. Critical for
+   debugging clipboard/paste issues which fail silently on iOS
+   when the page isn't a secure context.
+   ============================================================ */
+const LOG_MAX = 200;
+const _logBuf = [];
+function dlog(level, message, data) {
+  const entry = {
+    t: new Date(),
+    level,
+    message: String(message ?? ""),
+    data: data === undefined ? undefined : (() => {
+      try { return JSON.stringify(data); }
+      catch { return String(data); }
+    })(),
+  };
+  _logBuf.push(entry);
+  if (_logBuf.length > LOG_MAX) _logBuf.splice(0, _logBuf.length - LOG_MAX);
+}
+// Mirror console output into our buffer so anything that already
+// uses console.warn/error shows up in the modal too.
+(function _hookConsole() {
+  const orig = { log: console.log, warn: console.warn, error: console.error };
+  ["log", "warn", "error"].forEach((m) => {
+    console[m] = function (...args) {
+      dlog(m, args.map((a) => typeof a === "string" ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })()).join(" "));
+      orig[m].apply(console, args);
+    };
+  });
+})();
+window.addEventListener("error", (e) => {
+  dlog("error", `JS error: ${e.message}`, { file: e.filename, line: e.lineno, col: e.colno });
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const r = e.reason;
+  dlog("error", `Unhandled promise rejection: ${r?.message || r}`, { name: r?.name, stack: r?.stack?.slice(0, 200) });
+});
+dlog("info", "app started");
+
+/* ============================================================
+   helpers
+   ============================================================ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+function relTimeFromIso(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const ms = Date.now() - d.getTime();
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h`;
+  const day = Math.floor(hr / 24);
+  if (day < 30) return `${day}d`;
+  const mo = Math.floor(day / 30);
+  if (mo < 12) return `${mo}mo`;
+  return `${Math.floor(mo / 12)}y`;
+}
+
+function fmtDateOnly(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, sameYear
+    ? { month: "short", day: "numeric" }
+    : { month: "short", day: "numeric", year: "numeric" });
+}
+
+function normalizeInput(raw) {
+  raw = String(raw || "").trim();
+  if (!raw) return "";
+  const m = raw.match(/instagram\.com\/(?:@?)([A-Za-z0-9._]{1,30})\/?/i);
+  if (m) return m[1].toLowerCase();
+  return raw.replace(/^@/, "").toLowerCase();
+}
+
+let _toastTimer = null;
+function toast(message, kind = "default") {
+  const t = $("#toast");
+  t.className = "toast" + (kind === "default" ? "" : " " + kind);
+  t.textContent = message;
+  requestAnimationFrame(() => t.classList.add("show"));
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ============================================================
+   tap-state styling (the iOS "press to highlight" feel)
+   ============================================================ */
+function bindTap(el) {
+  if (!el || el.dataset.tapBound) return;
+  el.dataset.tapBound = "1";
+  const add = () => el.classList.add("tapping");
+  const rem = () => el.classList.remove("tapping");
+  el.addEventListener("touchstart", add, { passive: true });
+  el.addEventListener("touchend", rem);
+  el.addEventListener("touchcancel", rem);
+  el.addEventListener("mousedown", add);
+  el.addEventListener("mouseup", rem);
+  el.addEventListener("mouseleave", rem);
+}
+
+/* ============================================================
+   tab switcher
+   ============================================================ */
+function showTab(name) {
+  $$("[data-tab]").forEach((p) => p.classList.toggle("active", p.dataset.tab === name));
+  $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.go === name));
+  // Reset scroll on the just-activated page so each tab feels fresh.
+  const page = $(`.page[data-tab="${name}"]`);
+  if (page) page.scrollTop = 0;
+  dlog("info", `tab → ${name}`);
+  // Activity tab: clear the unread badge AND mark every currently-
+  // visible alert as "seen" so it won't re-trigger the badge until
+  // a genuinely new alert arrives.
+  if (name === "activity") markActivitySeen();
+}
+$$(".tab").forEach((t) => {
+  t.addEventListener("click", () => showTab(t.dataset.go));
+});
+
+/* ============================================================
+   activity badge: red dot lifecycle. We track the SET of alert
+   keys (kind:username) we've already shown the user. Tapping
+   the Activity tab snapshots the current set into localStorage;
+   subsequent loadActivity() calls only badge if there's at least
+   one alert NOT in the seen set. New alerts arriving while the
+   user is on the Activity tab still set the badge — we sweep on
+   every refresh AND when the app comes back to the foreground.
+   ============================================================ */
+const SEEN_ALERTS_KEY = "igt-mobile-seen-alerts";
+let _currentAlertKeys = new Set();   // populated by loadActivity
+
+function loadSeenAlerts() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_ALERTS_KEY) || "[]")); }
+  catch { return new Set(); }
+}
+function saveSeenAlerts(set) {
+  try { localStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify([...set])); } catch {}
+}
+function markActivitySeen() {
+  const seen = loadSeenAlerts();
+  for (const k of _currentAlertKeys) seen.add(k);
+  saveSeenAlerts(seen);
+  $$(".tab[data-go='activity']").forEach((t) => t.classList.remove("has-badge"));
+  dlog("info", "activity marked seen", { totalSeen: seen.size });
+}
+function refreshActivityBadge() {
+  const seen = loadSeenAlerts();
+  let newCount = 0;
+  for (const k of _currentAlertKeys) if (!seen.has(k)) newCount++;
+  $$(".tab[data-go='activity']").forEach((t) => t.classList.toggle("has-badge", newCount > 0));
+  return newCount;
+}
+
+/* nav-bar scroll-state: the large title fades into the inline
+   title as the user scrolls. iOS hallmark. */
+$$(".page").forEach((page) => {
+  const navbar = page.querySelector(".nav-bar[data-scroll-target]");
+  if (!navbar) return;
+  page.addEventListener("scroll", () => {
+    navbar.classList.toggle("scrolled", page.scrollTop > 22);
+  }, { passive: true });
+});
+
+/* ============================================================
+   recents (localStorage-backed; survives page reloads)
+   ============================================================ */
+const RECENT_KEY = "igt-mobile-recents";
+const RECENT_MAX = 30;
+
+function loadRecents() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); }
+  catch { return []; }
+}
+function saveRecent(u, rel, dpName) {
+  const list = loadRecents().filter((r) => r.u !== u);
+  list.unshift({ u, r: rel || "", n: dpName || "", t: Date.now() });
+  if (list.length > RECENT_MAX) list.length = RECENT_MAX;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
+  renderRecents();
+}
+function renderRecents() {
+  const list = loadRecents();
+  const wrap = $("#recents-section");
+  const empty = $("#recents-empty");
+  if (!list.length) {
+    wrap.hidden = true; empty.hidden = false;
+    return;
+  }
+  wrap.hidden = false; empty.hidden = true;
+  $("#recents-list").innerHTML = list.map((r) => `
+    <div class="row" data-username="${escapeAttr(r.u)}">
+      <div class="row-icon" style="background:${relColor(r.r)};">${escapeHtml(r.u[0].toUpperCase())}</div>
+      <div class="row-main">
+        <div class="row-title">${r.n ? escapeHtml(r.n) : "@" + escapeHtml(r.u)}</div>
+        <div class="row-sub">${escapeHtml(r.r || "tap to lookup")} · ${escapeHtml(relTimeFromIso(new Date(r.t).toISOString()))}</div>
+      </div>
+      <span class="row-chevron">›</span>
+    </div>
+  `).join("");
+  $$("#recents-list .row").forEach((row) => {
+    bindTap(row);
+    row.addEventListener("click", () => openProfile(row.dataset.username));
+  });
+}
+
+function relColor(rel) {
+  if (!rel) return "var(--grouped-bg-2)";
+  if (rel.includes("mutual")) return "rgba(48, 209, 88, 0.6)";
+  if (rel.includes("doesn't follow back")) return "rgba(255, 159, 10, 0.6)";
+  if (rel.includes("follows you")) return "rgba(10, 132, 255, 0.6)";
+  if (rel.includes("pending") || rel.includes("requesting")) return "rgba(255, 214, 10, 0.6)";
+  return "var(--grouped-bg-2)";
+}
+
+/* ============================================================
+   check field (lookup, paste from clipboard, run)
+   ============================================================ */
+const searchInput = $("#search-input");
+const searchField = $("#search-field");
+const searchClear = $("#search-clear");
+const pasteBtn = $("#paste-btn");
+const checkBtn = $("#check-btn");
+function refreshSearchClear() {
+  searchField.classList.toggle("has-value", !!searchInput.value);
+}
+searchInput.addEventListener("input", refreshSearchClear);
+searchInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    searchInput.blur();
+    const u = normalizeInput(searchInput.value);
+    if (u) openProfile(u);
+  }
+});
+// Paste-from-clipboard button. iOS Safari 13.4+ supports
+// navigator.clipboard.readText() ONLY inside a secure context
+// (HTTPS or localhost). Plain HTTP on a LAN IP — which is the
+// common Add-to-Home-Screen install path for this app — is
+// blocked with NotAllowedError. We surface the actual reason
+// in the debug log + an explanatory toast so the user knows
+// whether to upgrade their server to HTTPS or just use the
+// iOS long-press paste menu.
+async function doPaste() {
+  dlog("info", "paste tapped", {
+    secure: window.isSecureContext,
+    proto: window.location.protocol,
+    hasClipboard: !!navigator.clipboard,
+    hasReadText: !!(navigator.clipboard && navigator.clipboard.readText),
+    docFocused: document.hasFocus(),
+  });
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    toast("This browser blocks programmatic paste. Long-press the field to paste manually.", "error");
+    dlog("warn", "clipboard.readText unavailable on this browser");
+    return;
+  }
+  if (!window.isSecureContext) {
+    // iOS Safari + Chrome both block clipboard.readText on HTTP
+    // origins. The error is silent + cryptic, so we pre-empt it.
+    toast("Paste needs HTTPS. Long-press the field to paste manually, or serve over HTTPS.", "error");
+    dlog("warn", "not a secure context — clipboard.readText will reject", { protocol: window.location.protocol });
+    return;
+  }
+  try {
+    const text = await navigator.clipboard.readText();
+    dlog("info", "clipboard read", { length: (text || "").length });
+    const normalized = normalizeInput(text);
+    if (!normalized) {
+      toast("Nothing username-shaped in clipboard.", "error");
+      dlog("warn", "clipboard text didn't normalise to a username", { raw: text?.slice(0, 80) });
+      return;
+    }
+    searchInput.value = normalized;
+    refreshSearchClear();
+    // Auto-run the lookup: pasting from the IG app means "check
+    // this person" — making them tap a second time is friction.
+    openProfile(normalized);
+  } catch (e) {
+    dlog("error", `clipboard.readText threw`, { name: e?.name, message: e?.message });
+    if (e?.name === "NotAllowedError") {
+      toast("Clipboard access denied. Tap the field and long-press to paste.", "error");
+    } else {
+      toast(`Paste failed: ${e?.message || e}`, "error");
+    }
+  }
+}
+pasteBtn.addEventListener("click", doPaste);
+bindTap(pasteBtn);
+
+checkBtn.addEventListener("click", () => {
+  const u = normalizeInput(searchInput.value);
+  if (u) {
+    searchInput.blur();
+    openProfile(u);
+  }
+});
+bindTap(checkBtn);
+
+searchClear.addEventListener("click", () => {
+  searchInput.value = "";
+  refreshSearchClear();
+  searchInput.focus();
+});
+
+/* ============================================================
+   profile detail modal
+   ============================================================ */
+const TAG_DEFS = [
+  { key: "favorite",       label: "★", title: "Favorite" },
+  { key: "star",           label: "⭐", title: "Star" },
+  { key: "want_remove",    label: "✦", title: "Want to remove" },
+  { key: "watchlist",      label: "↺", title: "Wait-back" },
+  { key: "to_follow",      label: "👤", title: "To follow" },
+  { key: "deactivated",    label: "⚠", title: "Deactivated" },
+  { key: "unavailable",    label: "✕", title: "Unavailable" },
+  { key: "random_request", label: "🎲", title: "Random request" },
+  { key: "now_public",     label: "🌐", title: "Now public" },
+];
+
+let _currentUsername = null;
+
+function classifyRel(d) {
+  if (d.currently_following && d.currently_follower) return { label: "mutual", cls: "mutual" };
+  if (d.currently_following && d.currently_pending) return { label: "request pending", cls: "pending" };
+  if (d.currently_following) return { label: "doesn't follow back", cls: "following-only" };
+  if (d.currently_follower) return { label: "follows you", cls: "follower-only" };
+  if (d.currently_pending) return { label: "request pending", cls: "pending" };
+  if (d.currently_incoming_request) return { label: "requesting you", cls: "pending" };
+  if (d.ever_followed || d.ever_was_follower) return { label: "no current relation", cls: "none" };
+  return { label: "no current relation", cls: "none" };
+}
+
+async function openProfile(username) {
+  username = normalizeInput(username);
+  if (!username) return;
+  _currentUsername = username;
+
+  const modal = $("#profile-modal");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+
+  // Show skeleton state while loading.
+  $("#modal-title").textContent = "@" + username;
+  $("#modal-display-name").innerHTML = `<span class="skeleton" style="display:inline-block;width:120px;height:18px"></span>`;
+  $("#modal-handle").textContent = "@" + username;
+  $("#modal-rel").textContent = "loading…";
+  $("#modal-rel").className = "rel-pill none";
+  $("#modal-bio").textContent = "";
+  $("#modal-stat-row").innerHTML = "";
+  $("#modal-tags").innerHTML = "";
+  $("#modal-lines").innerHTML = "";
+
+  try {
+    const r = await fetch(`/api/lookup?account=${encodeURIComponent(username)}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    renderProfile(d);
+    const rel = classifyRel(d);
+    saveRecent(d.username || username, rel.label, d.observation?.display_name || "");
+  } catch (e) {
+    toast(`Lookup failed: ${e.message || e}`, "error");
+    $("#modal-rel").textContent = "lookup failed";
+  }
+}
+
+function renderProfile(d) {
+  const obs = d.observation || {};
+  $("#modal-title").textContent = "@" + (d.username || "");
+  $("#modal-display-name").textContent = obs.display_name || d.username || "";
+  $("#modal-handle").textContent = "@" + (d.username || "");
+  const rel = classifyRel(d);
+  $("#modal-rel").textContent = rel.label;
+  $("#modal-rel").className = "rel-pill " + rel.cls;
+
+  $("#modal-bio").textContent = obs.bio || "";
+
+  // Stat row (their counts).
+  if (obs.follower_count != null || obs.following_count != null || obs.post_count != null) {
+    $("#modal-stat-row").innerHTML = `
+      ${obs.post_count != null ? `<div class="stat-item"><div class="stat-item-value">${obs.post_count.toLocaleString()}</div><div class="stat-item-label">posts</div></div>` : ""}
+      ${obs.follower_count != null ? `<div class="stat-item"><div class="stat-item-value">${obs.follower_count.toLocaleString()}</div><div class="stat-item-label">followers</div></div>` : ""}
+      ${obs.following_count != null ? `<div class="stat-item"><div class="stat-item-value">${obs.following_count.toLocaleString()}</div><div class="stat-item-label">following</div></div>` : ""}
+    `;
+  } else {
+    $("#modal-stat-row").innerHTML = "";
+  }
+
+  // Tag pills with optimistic toggle + revert-on-error.
+  const tags = d.tags || {};
+  $("#modal-tags").innerHTML = TAG_DEFS.map((t) =>
+    `<button type="button" class="tag-pill ${tags[t.key] ? "on" : ""}" data-flag="${t.key}" title="${escapeAttr(t.title)}">${t.label}</button>`
+  ).join("");
+  $$("#modal-tags .tag-pill").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const flag = btn.dataset.flag;
+      const on = !btn.classList.contains("on");
+      btn.classList.toggle("on", on);
+      try {
+        const r = await fetch("/api/tags", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account: d.username, flag, value: on }),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        toast(`${on ? "✓ tagged" : "✓ untagged"} ${TAG_DEFS.find((x) => x.key === flag).title}`, "success");
+      } catch (e) {
+        btn.classList.toggle("on", !on);
+        toast(`Tag toggle failed: ${e.message || e}`, "error");
+      }
+    });
+  });
+
+  // Timeline (chronological signals from /api/lookup).
+  const lines = [];
+  const pushLine = (icon, title, value, color) => {
+    lines.push(`
+      <div class="row">
+        <div class="row-icon" style="background:${color || "var(--grouped-bg-2)"};">${icon}</div>
+        <div class="row-main">
+          <div class="row-title">${escapeHtml(title)}</div>
+          ${value ? `<div class="row-sub">${escapeHtml(value)}</div>` : ""}
+        </div>
+      </div>
+    `);
+  };
+  const fff = d.first_follower_snapshot?.created_at;
+  const lff = d.last_follower_snapshot?.created_at;
+  const ffo = d.first_followed_snapshot?.created_at;
+  const lfo = d.last_followed_snapshot?.created_at;
+  const lrq = d.last_requested_snapshot?.created_at;
+  if (fff) pushLine("→", "First followed you", fmtDateOnly(fff), "rgba(48, 209, 88, 0.3)");
+  if (lff && lff !== fff) pushLine("→", "Last followed you", fmtDateOnly(lff), "rgba(48, 209, 88, 0.2)");
+  if (ffo) pushLine("←", "You followed them", fmtDateOnly(ffo), "rgba(10, 132, 255, 0.3)");
+  if (lfo && lfo !== ffo && d.currently_following) pushLine("←", "Still following since", fmtDateOnly(lfo), "rgba(10, 132, 255, 0.2)");
+  if (lrq && (d.currently_pending || (!d.ever_followed && d.ever_requested))) pushLine("?", "Last requested", fmtDateOnly(lrq), "rgba(255, 214, 10, 0.3)");
+  if (d.follower_snapshot_count) pushLine("#", "Snapshots as follower", String(d.follower_snapshot_count), "var(--grouped-bg-2)");
+  if (d.followed_snapshot_count) pushLine("#", "Snapshots you followed", String(d.followed_snapshot_count), "var(--grouped-bg-2)");
+  if (obs.is_private) pushLine("🔒", "Account is private", "", "rgba(191, 90, 242, 0.3)");
+  else if (d.privacy) pushLine("🌐", "Privacy", d.privacy.replace(/_/g, " "), "var(--grouped-bg-2)");
+  if (d.aliases && d.aliases.length > 1) pushLine("⇄", "Renamed", d.aliases.join(" → "), "rgba(191, 90, 242, 0.3)");
+  if (d.tags?.notes) pushLine("📝", "Note", d.tags.notes, "rgba(255, 159, 10, 0.3)");
+  $("#modal-lines").innerHTML = lines.join("");
+  $("#modal-lines-header").hidden = !lines.length;
+
+  $("#modal-instagram").href = `https://www.instagram.com/${encodeURIComponent(d.username)}/`;
+  $("#modal-fullview").href = `/?lookup=${encodeURIComponent(d.username)}`;
+}
+
+function closeProfile() {
+  const modal = $("#profile-modal");
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  _currentUsername = null;
+  // Clear URL deep-link param so refresh doesn't re-open.
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("u");
+    window.history.replaceState({}, "", url.toString());
+  } catch {}
+}
+$("#modal-close").addEventListener("click", closeProfile);
+$("#modal-refresh").addEventListener("click", () => {
+  if (_currentUsername) openProfile(_currentUsername);
+});
+
+// Swipe-down to dismiss the profile modal (touch-only).
+(function bindModalSwipe() {
+  const modal = $("#profile-modal");
+  let startY = null;
+  modal.addEventListener("touchstart", (e) => {
+    if (modal.scrollTop > 0) return;       // only when at top
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+  modal.addEventListener("touchmove", (e) => {
+    if (startY === null) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy > 0) {
+      modal.style.transform = `translateY(${dy}px)`;
+      modal.style.transition = "none";
+    }
+  }, { passive: true });
+  modal.addEventListener("touchend", (e) => {
+    if (startY === null) return;
+    const dy = (e.changedTouches[0].clientY - startY);
+    modal.style.transition = "";
+    if (dy > 100) {
+      closeProfile();
+      modal.style.transform = "";
+    } else {
+      modal.style.transform = "";
+    }
+    startY = null;
+  });
+})();
+
+/* ============================================================
+   Activity tab (alerts + stats)
+   ============================================================ */
+async function loadActivity() {
+  try {
+    const r = await fetch("/api/home");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    if (d.summary) {
+      $("#stat-followers").textContent = d.summary.followers.toLocaleString();
+      $("#stat-following").textContent = d.summary.following.toLocaleString();
+      $("#stat-mutuals").textContent  = d.summary.mutuals.toLocaleString();
+    }
+
+    // Alerts (stateful + diff). Show "new" ones first, then resolved
+    // count in the section header.
+    const alerts = d.alerts || {};
+    const all = [...(alerts.stateful || []), ...(alerts.diff || [])]
+      .filter((a) => a.is_new || alerts.stateful?.includes(a));
+    // Snapshot current alert keys for the badge logic — only counts
+    // a "new" badge when there's an alert key NOT in the seen set.
+    _currentAlertKeys = new Set(all.map((a) => `${a.kind || ""}:${a.username || ""}`));
+    const newBadgeCount = refreshActivityBadge();
+    const newCount = all.filter((a) => a.is_new).length;
+    dlog("info", "activity loaded", { alerts: all.length, newBadge: newBadgeCount, serverNew: newCount });
+    $("#alerts-header").textContent = newCount ? `${newCount} new alert${newCount === 1 ? "" : "s"}` : "Alerts";
+    // If user is currently viewing the Activity tab, treat the load
+    // as "marking everything seen" — they're literally looking at
+    // the list. This prevents the dot from flickering on after a
+    // periodic refresh while they're still here.
+    const activeTab = $(".page.active")?.dataset.tab;
+    if (activeTab === "activity") markActivitySeen();
+
+    if (!all.length) {
+      $("#alerts-section").hidden = true;
+    } else {
+      $("#alerts-section").hidden = false;
+      $("#alerts-list").innerHTML = all.slice(0, 50).map((a) => `
+        <div class="row" data-username="${escapeAttr(a.username)}">
+          <div class="row-icon" style="background:${alertColor(a)};">${alertIcon(a)}</div>
+          <div class="row-main">
+            <div class="row-title">@${escapeHtml(a.username)}</div>
+            <div class="row-sub">${escapeHtml(alertCaption(a))}</div>
+          </div>
+          <span class="row-chevron">›</span>
+        </div>
+      `).join("");
+      $$("#alerts-list .row").forEach((row) => {
+        bindTap(row);
+        row.addEventListener("click", () => openProfile(row.dataset.username));
+      });
+    }
+
+    // Incoming pending requests list (currently_requesting_you card).
+    const inc = d.incoming_pending || [];
+    if (!inc.length) {
+      $("#incoming-section").hidden = true;
+    } else {
+      $("#incoming-section").hidden = false;
+      $("#incoming-list").innerHTML = inc.slice(0, 50).map((u) => `
+        <div class="row" data-username="${escapeAttr(u.username)}">
+          <div class="row-icon" style="background:rgba(255, 207, 84, 0.14)">${_SVG.incoming}</div>
+          <div class="row-main">
+            <div class="row-title">@${escapeHtml(u.username)}</div>
+            <div class="row-sub">requested ${u.ts ? escapeHtml(relTimeFromIso(new Date(u.ts * 1000).toISOString())) + " ago" : "—"}</div>
+          </div>
+          <span class="row-chevron">›</span>
+        </div>
+      `).join("");
+      $$("#incoming-list .row").forEach((row) => {
+        bindTap(row);
+        row.addEventListener("click", () => openProfile(row.dataset.username));
+      });
+    }
+
+    // Activity-tab empty state.
+    $("#activity-empty").hidden = (all.length + inc.length) > 0;
+  } catch (e) {
+    dlog("error", `loadActivity failed`, { message: e?.message });
+    toast(`Couldn't load activity: ${e.message || e}`, "error");
+  }
+}
+
+// Periodic refresh + foreground-resume refresh, so new alerts can
+// re-trigger the red dot even if the user never closes the app.
+let _activityRefreshTimer = null;
+function startActivityRefreshLoop() {
+  clearInterval(_activityRefreshTimer);
+  _activityRefreshTimer = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    loadActivity();
+  }, 120_000);   // every 2 min while the app is foregrounded
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    dlog("info", "app foregrounded → refreshing activity");
+    loadActivity();
+  }
+});
+
+// SF-Symbols-flavored SVG icons for the alert rows. Stroke-based,
+// rounded line joins, consistent 1.7px weight — matches the tab bar.
+// Each function returns inline SVG markup ready to drop into the
+// row icon container.
+const _SVG = {
+  unfollow:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19.5c0-2.8 2.7-5 6-5s6 2.2 6 5"/><line x1="17.5" y1="6" x2="21" y2="9.5"/><line x1="21" y1="6" x2="17.5" y2="9.5"/></svg>`,
+  incoming:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M4 19.5c0-2.8 2.7-5 6-5s6 2.2 6 5"/><line x1="19" y1="5.5" x2="19" y2="11"/><polyline points="16.5,8.5 19,11 21.5,8.5"/></svg>`,
+  waitback:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><polyline points="12,7.5 12,12 15,13.5"/></svg>`,
+  want_remove: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19.5c0-2.8 2.7-5 6-5s6 2.2 6 5"/><line x1="17" y1="5" x2="21.5" y2="9.5"/><line x1="21.5" y1="5" x2="17" y2="9.5"/></svg>`,
+  favorite:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.55 5.16 5.7.83-4.13 4 .97 5.66L12 16.48l-5.1 2.68.97-5.66-4.13-4 5.7-.83z"/></svg>`,
+  dot:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>`,
+};
+function alertIcon(a) {
+  const k = a.kind || "";
+  if (k.includes("unfollow")) return _SVG.unfollow;
+  if (k.includes("incoming")) return _SVG.incoming;
+  if (k.includes("waitback") || k.includes("reactivated")) return _SVG.waitback;
+  if (k.includes("want_remove")) return _SVG.want_remove;
+  if (k.includes("favorite")) return _SVG.favorite;
+  return _SVG.dot;
+}
+// Tinted backgrounds at 14% opacity so the icon reads as a quiet
+// accent, not a saturated badge. Foreground color comes from
+// .row-icon { color: var(--text-2) } so the glyph itself stays
+// the same neutral shade across all row kinds; the tint is purely
+// in the chip background.
+function alertColor(a) {
+  const k = a.kind || "";
+  if (k.includes("unfollow")) return "rgba(255, 99, 99, 0.14)";
+  if (k.includes("incoming")) return "rgba(255, 207, 84, 0.14)";
+  if (k.includes("favorite")) return "rgba(255, 176, 84, 0.14)";
+  return "rgba(94, 158, 255, 0.14)";
+}
+function alertCaption(a) {
+  // Strip emoji prefix + username from the server-rendered message so
+  // the row sub-line is just the human explanation.
+  const m = (a.message || "").replace(/^[^\w]*[\w._]+\s*\([^)]*\)\s*/, "");
+  return m || a.kind || "";
+}
+
+/* ============================================================
+   Lists tab
+   ============================================================ */
+const TAG_BUCKETS = [
+  { kind: "favorite",       label: "Favorites", icon: "★", color: "rgba(255, 159, 10, 0.4)" },
+  { kind: "star",           label: "Stars",     icon: "⭐", color: "rgba(255, 159, 10, 0.4)" },
+  { kind: "want_remove",    label: "Want to remove", icon: "✦", color: "rgba(255, 69, 58, 0.4)" },
+  { kind: "watchlist",      label: "Wait-back", icon: "↺", color: "rgba(10, 132, 255, 0.4)" },
+  { kind: "to_follow",      label: "To follow", icon: "👤", color: "rgba(48, 209, 88, 0.4)" },
+  { kind: "deactivated",    label: "Deactivated", icon: "⚠", color: "rgba(255, 69, 58, 0.3)" },
+  { kind: "unavailable",    label: "Unavailable", icon: "✕", color: "rgba(155, 155, 155, 0.3)" },
+  { kind: "random_request", label: "Random requests", icon: "🎲", color: "rgba(155, 155, 155, 0.3)" },
+];
+const PEOPLE_LISTS = [
+  { kind: "mutuals",                          label: "Mutuals",                  icon: "↔" },
+  { kind: "public_mutuals",                   label: "Public mutuals",           icon: "🌐" },
+  { kind: "public_following",                 label: "Public following",         icon: "🌐" },
+  { kind: "private_following",                label: "Private following",        icon: "🔒" },
+  { kind: "not_following_you_back",           label: "Don't follow back",        icon: "⚠" },
+  { kind: "feeder_accounts",                  label: "Feeders",                  icon: "→" },
+  { kind: "pending",                          label: "Pending you sent",         icon: "?" },
+  { kind: "incoming_requests",                label: "Requesting you",           icon: "📥" },
+  { kind: "ever_unfollowed_you",              label: "Ever unfollowed you",      icon: "↗" },
+];
+
+let _bucketCounts = {};
+let _listsHasData = false;
+
+async function loadLists() {
+  try {
+    const r = await fetch("/api/home");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    _bucketCounts = d.bucket_counts || {};
+    _listsHasData = !!d.summary;
+  } catch (e) {
+    _bucketCounts = {};
+    _listsHasData = false;
+    if (typeof toast === "function") toast("Couldn't reach the tracker — is it running?");
+  }
+  renderListsView();
+}
+
+function renderListsView() {
+  // Fresh DB (or the tracker is unreachable): show one explanatory empty-state
+  // instead of a wall of label rows with blank values.
+  if (!_listsHasData) {
+    $("#tag-buckets").innerHTML = `<div class="empty-state">No data yet — import an Instagram export from the desktop view to populate your lists.</div>`;
+    $("#people-lists").innerHTML = "";
+    return;
+  }
+  const tag = TAG_BUCKETS.map((t) => `
+    <div class="row" data-kind="${t.kind}" data-label="${escapeAttr(t.label)}">
+      <div class="row-icon" style="background:${t.color};">${t.icon}</div>
+      <div class="row-main"><div class="row-title">${escapeHtml(t.label)}</div></div>
+      <span class="row-value">${(_bucketCounts[t.kind] ?? "")}</span>
+      <span class="row-chevron">›</span>
+    </div>
+  `).join("");
+  $("#tag-buckets").innerHTML = tag;
+  const ppl = PEOPLE_LISTS.map((p) => `
+    <div class="row" data-kind="${p.kind}" data-label="${escapeAttr(p.label)}">
+      <div class="row-icon" style="background:var(--grouped-bg-2);">${p.icon}</div>
+      <div class="row-main"><div class="row-title">${escapeHtml(p.label)}</div></div>
+      <span class="row-value">${(_bucketCounts[p.kind] ?? "")}</span>
+      <span class="row-chevron">›</span>
+    </div>
+  `).join("");
+  $("#people-lists").innerHTML = ppl;
+  $$("#tag-buckets .row, #people-lists .row").forEach((row) => {
+    bindTap(row);
+    row.addEventListener("click", () => openList(row.dataset.kind, row.dataset.label));
+  });
+}
+
+/* Drill-down: simple list of usernames for a bucket. Renders into
+   a one-off sheet that replaces the current page. Could be a fully
+   separate page-state in the future. */
+async function openList(kind, label) {
+  // Show as a temporary "page" via the modal — reuse the same modal
+  // chrome so the back gesture / Done button is consistent. Replace
+  // hero with a heading + list of rows.
+  const modal = $("#profile-modal");
+  $("#modal-title").textContent = label;
+  $("#modal-display-name").textContent = label;
+  $("#modal-handle").textContent = "";
+  $("#modal-rel").textContent = "loading…";
+  $("#modal-rel").className = "rel-pill none";
+  $("#modal-bio").textContent = "";
+  $("#modal-stat-row").innerHTML = "";
+  $("#modal-tags").innerHTML = "";
+  $("#modal-lines").innerHTML = `<div class="empty-state">Loading…</div>`;
+  $("#modal-lines-header").textContent = label;
+  $("#modal-lines-header").hidden = false;
+  $("#modal-instagram").href = "#";
+  $("#modal-instagram").textContent = "";
+  $("#modal-fullview").href = `/?list=${encodeURIComponent(kind)}`;
+  $("#modal-fullview").textContent = "↗ Full list view";
+  modal.classList.add("open");
+
+  try {
+    const r = await fetch(`/api/lists?kind=${encodeURIComponent(kind)}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    const items = (d.sections && d.sections[kind]) || [];
+    $("#modal-rel").textContent = `${items.length} ${items.length === 1 ? "entry" : "entries"}`;
+    if (!items.length) {
+      $("#modal-lines").innerHTML = `<div class="empty-state"><div class="empty-state-icon">⌀</div>Empty list.</div>`;
+      return;
+    }
+    $("#modal-lines").innerHTML = items.slice(0, 200).map((u) => {
+      const username = u.username || u;
+      const sub = listRowSub(kind, u);
+      return `
+        <div class="row" data-username="${escapeAttr(username)}">
+          <div class="row-icon" style="background:var(--grouped-bg-2);">${escapeHtml(username[0].toUpperCase())}</div>
+          <div class="row-main">
+            <div class="row-title">@${escapeHtml(username)}</div>
+            ${sub ? `<div class="row-sub">${escapeHtml(sub)}</div>` : ""}
+          </div>
+          <span class="row-chevron">›</span>
+        </div>
+      `;
+    }).join("");
+    $$("#modal-lines .row").forEach((row) => {
+      bindTap(row);
+      row.addEventListener("click", () => openProfile(row.dataset.username));
+    });
+    if (items.length > 200) {
+      const more = document.createElement("div");
+      more.className = "empty-state";
+      more.textContent = `Showing first 200 of ${items.length}. Open the full view for the rest.`;
+      $("#modal-lines").appendChild(more);
+    }
+  } catch (e) {
+    $("#modal-lines").innerHTML = `<div class="empty-state">Failed to load: ${escapeHtml(e.message || e)}</div>`;
+  }
+}
+
+function listRowSub(kind, row) {
+  if (kind === "watchlist" && row.watchlist_added_at) return `tagged ${fmtDateOnly(row.watchlist_added_at)}`;
+  if (kind === "favorite" && row.favorite_added_at) return `tagged ${fmtDateOnly(row.favorite_added_at)}`;
+  if (kind === "to_follow" && row.to_follow_added_at) return `added ${fmtDateOnly(row.to_follow_added_at)}`;
+  if (kind === "want_remove" && row.want_remove_added_at) return `tagged ${fmtDateOnly(row.want_remove_added_at)}`;
+  if (kind === "star" && row.star_added_at) return `tagged ${fmtDateOnly(row.star_added_at)}`;
+  if (row.bucket_status) return row.bucket_status;
+  return "";
+}
+
+/* ============================================================
+   debug modal
+   ============================================================ */
+function levelColor(lvl) {
+  if (lvl === "error") return "var(--red)";
+  if (lvl === "warn") return "var(--orange)";
+  return "var(--text-3)";
+}
+function renderDebugLog() {
+  // Environment table (read once per render so it shows whatever's
+  // current at the moment the user opens the log).
+  const env = [
+    ["URL",                window.location.href],
+    ["Secure context?",    String(window.isSecureContext)],
+    ["Protocol",           window.location.protocol],
+    ["User agent",         navigator.userAgent.slice(0, 90)],
+    ["Clipboard API",      String(!!navigator.clipboard && !!navigator.clipboard.readText)],
+    ["Document focused?",  String(document.hasFocus())],
+    ["Online?",            String(navigator.onLine)],
+    ["TZ",                 (Intl.DateTimeFormat().resolvedOptions().timeZone || "?")],
+  ];
+  $("#debug-env").innerHTML = env.map(([k, v]) => `
+    <div class="row" style="cursor:default">
+      <div class="row-main">
+        <div class="row-title" style="font-size:13px;color:var(--text-3)">${escapeHtml(k)}</div>
+        <div class="row-sub" style="font-size:13px;color:var(--text);white-space:normal;overflow:visible">${escapeHtml(v)}</div>
+      </div>
+    </div>
+  `).join("");
+  // Log rows: newest first so the user sees the most recent event
+  // without scrolling.
+  $("#debug-count").textContent = `${_logBuf.length} entries`;
+  if (!_logBuf.length) {
+    $("#debug-log").innerHTML = `<div class="row" style="cursor:default"><div class="row-sub" style="color:var(--text-3)">(no events yet)</div></div>`;
+    return;
+  }
+  $("#debug-log").innerHTML = [..._logBuf].reverse().map((e) => `
+    <div class="row" style="cursor:default; align-items:flex-start">
+      <div class="row-main">
+        <div class="row-title" style="font-size:12px;line-height:1.4;color:${levelColor(e.level)};white-space:normal">
+          [${e.t.toLocaleTimeString()}] ${escapeHtml(e.level.toUpperCase())}: ${escapeHtml(e.message)}
+        </div>
+        ${e.data ? `<div class="row-sub" style="font-size:11px;color:var(--text-3);white-space:pre-wrap;overflow:visible">${escapeHtml(e.data)}</div>` : ""}
+      </div>
+    </div>
+  `).join("");
+}
+$("#open-debug").addEventListener("click", (e) => {
+  e.preventDefault();
+  renderDebugLog();
+  $("#debug-modal").classList.add("open");
+});
+$("#debug-close").addEventListener("click", () => {
+  $("#debug-modal").classList.remove("open");
+});
+$("#debug-clear").addEventListener("click", () => {
+  _logBuf.length = 0;
+  renderDebugLog();
+});
+
+/* ============================================================
+   bootstrap
+   ============================================================ */
+(function bootstrap() {
+  renderRecents();
+  loadActivity();
+  loadLists();
+  startActivityRefreshLoop();
+  // Deep-link via ?u=<username> still works for iOS Shortcut / share-
+  // sheet entry points.
+  const params = new URLSearchParams(window.location.search);
+  const u = params.get("u") || params.get("lookup") || params.get("account");
+  if (u) {
+    searchInput.value = u;
+    refreshSearchClear();
+    openProfile(u);
+  }
+})();
+</script>
+</body>
+</html>
